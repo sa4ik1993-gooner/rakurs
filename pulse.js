@@ -258,6 +258,7 @@ function prOverview(only){ const ps = (only ? [only] : W.projs).filter(prOn); if
     p.funnels.filter(tfF).forEach(f => (f.ch || []).filter(tfC).forEach(c => { const prev = prRows(p, x.prev, f, c), cap = prT(f, p);
       prRows(p, x.cur, f, c, x).filter(o => o.spend > 0).forEach(o => { const j = prMain(prJudge(o, prev.find(q => q.id === o.id) || {}, cap, prCur(p)));
         if (j && j.lv === "crit") att.push({p, f, c, o, j}); }); })); });
+  att = att.concat(tdDeep(ps, att)); /* группы и объявления — рядом с кампаниями */
   att.sort((a, b) => PRANK[b.j.lv] - PRANK[a.j.lv] || b.o.spend - a.o.spend);
   /* QA 13 (26.11): за прошлый период данных почти нет (реклама ещё не шла или статистика не загружена) — проценты бессмысленны
      («Витрати +162%»). Если расход прошлого периода меньше трети текущего — не сравниваем и так и пишем. */
@@ -265,11 +266,11 @@ function prOverview(only){ const ps = (only ? [only] : W.projs).filter(prOn); if
   const cpl = s.leads ? s.spend / s.leads : 0, pcpl = v.leads ? v.spend / v.leads : 0;
   /* брони и оплаты показываем, только если есть источник продаж или данные о них (Dmitry 24.11.2026) */
   const salesOn = s.book || s.pay || v.book || v.pay || (typeof srcCover === "function" && ps.some(p => srcCover(p).slice(1).some(c => c[1].length)));
-  const kp = cur ? `<div class="hero">${prHero(cpl, pcpl, cur, 0, PR.mode === "t" ? {hour:+new Date().toLocaleString("en-GB", {timeZone:"Europe/Kyiv", hour:"2-digit", hour12:false}).slice(0, 2), leads:s.leads, crit:att.length > 0, bcpl:bl ? bs / bl : 0, blbl:prDM(prShift(prToday(), -2)) + "–" + prDM(prShift(prToday(), -1))} : true)}<div class="kpis kpis--${salesOn ? 5 : 4}">${prKpi(L("Витрати","Расход"), prM(s.spend, cur), prDelta(s.spend, v.spend, "n"))}${prKpi(L("Лідів","Лидов"), num(s.leads), prDelta(s.leads, v.leads))}${prKpi("CTR", s.imp ? prPct(s.clicks / s.imp) : "—", s.imp && v.imp ? prDelta(s.clicks / s.imp, v.clicks / v.imp) : "")}${salesOn ? prKpi(L("Бронювання · оплати","Брони · оплаты"), num(s.book) + " · " + num(s.pay), s.rev && s.spend ? `<small>ROAS ${dec(s.rev / s.spend, 1)}</small>` : "") : ""}</div></div>` : `<p class="sub">${L("У кабінетів різна валюта, тому загальну суму не складаємо — дивись по проєктах.","У кабинетов разная валюта, поэтому общую сумму не складываем — смотри по проектам.")}</p>`;
+  const kp = cur ? `<div class="hero">${prHero(cpl, pcpl, cur, 0, PR.mode === "t" ? {hour:+new Date().toLocaleString("en-GB", {timeZone:"Europe/Kyiv", hour:"2-digit", hour12:false}).slice(0, 2), leads:s.leads, crit:att.some(a => a.j.lv === "crit"), bcpl:bl ? bs / bl : 0, blbl:prDM(prShift(prToday(), -2)) + "–" + prDM(prShift(prToday(), -1))} : true)}<div class="kpis kpis--${salesOn ? 5 : 4}">${prKpi(L("Витрати","Расход"), prM(s.spend, cur), prDelta(s.spend, v.spend, "n"))}${prKpi(L("Лідів","Лидов"), num(s.leads), prDelta(s.leads, v.leads))}${prKpi("CTR", s.imp ? prPct(s.clicks / s.imp) : "—", s.imp && v.imp ? prDelta(s.clicks / s.imp, v.clicks / v.imp) : "")}${salesOn ? prKpi(L("Бронювання · оплати","Брони · оплаты"), num(s.book) + " · " + num(s.pay), s.rev && s.spend ? `<small>ROAS ${dec(s.rev / s.spend, 1)}</small>` : "") : ""}</div></div>` : `<p class="sub">${L("У кабінетів різна валюта, тому загальну суму не складаємо — дивись по проєктах.","У кабинетов разная валюта, поэтому общую сумму не складываем — смотри по проектам.")}</p>`;
   const kpN = v.thin ? `<p class="sub">${L("За минулий період мало даних — порівняння у відсотках не показую.","За прошлый период мало данных — сравнение в процентах не показываю.")}</p>` : "";
   const errs = ps.filter(p => prOf(p).err && !prOf(p).cur).map(p => `<p class="mterr">${esc(p.name)}: ${esc(prOf(p).err)}</p>`).join("");
   /* решения на сегодня: у каждого три исхода — сделал, отложить до завтра, это норма (скрыть на 7 дней) */
-  const td = tdLoad(), tk = a => a.o.id + "|" + a.j.t, done = att.filter(a => td[tk(a)] && td[tk(a)].until > Date.now()); att = att.filter(a => !done.includes(a));
+  const td = tdLoad(), tk = a => a.tk || a.o.id + "|" + a.j.t, done = att.filter(a => td[tk(a)] && td[tk(a)].until > Date.now()); att = att.filter(a => !done.includes(a));
   /* Хиро сам выбирает действие по каждой проблемной кампании и кладёт его в свою ленту («Да / Предложи другое / Убрать»). Здесь остаётся то, что в ленту не попало. */
   att = tdFeed(att);
   /* A3: «N рішень» = то, что в блоке «Без автопілота» ниже. Новые предложения в ленте считает todayLine отдельно («N пропозицій від Хіро») — без двойного счёта */
@@ -325,11 +326,60 @@ function tdWhyUp(ps, s, v, cur, hour){ if (PR.mode !== "t" || !cur || !s.leads |
   return `<div class="row sp"><span class="tag">${L("Чому дорожче, ніж учора","Почему дороже, чем вчера")} ${hint(L("Ціна ліда = ціна показу ÷ (CTR × частка кліків, що стали лідами). Порівнюю сьогодні з учора й показую, що змінилося. Сьогоднішні ліди Meta ще дораховує — це враховано.","Цена лида = цена показа ÷ (CTR × доля кликов, ставших лидами). Сравниваю сегодня со вчера и показываю, что изменилось. Сегодняшние лиды Meta еще досчитывает — это учтено."))}</span><span class="sub">${L("станом на ","на ")}${at}</span></div>
     <p class="sub">${lk(L("Показ (CPM)","Показ (CPM)"), cpmY, cpmT, bM, m)} · ${lk("CTR", ctrY, ctrT, bT, prPct)} · ${lk(L("З кліку в лід","Из клика в лид"), crY, crT, bR, prPct)}</p>
     <ul class="prv">${show.map(x => `<li class="prv--warn"><div class="hpro">${hava("idea", 24)}<span><b>${esc(x.t)}.</b> ${esc(x.w)}</span></div><div class="row"><span class="sub"></span><span class="tdo">${x.btn}${[["d",ico("done"),L("Зробив","Сделал")],["n",ico("archive"),L("Сховати на сьогодні","Скрыть на сегодня")]].map(b => `<button type="button" class="btn btn--sm btn--ico" data-act="tdMark" data-k="${esc("up|" + d0 + "|" + x.k)}" data-v="${b[0]}" title="${b[2]}" aria-label="${b[2]}">${b[1]}</button>`).join("")}</span></div></li>`).join("")}</ul>`; }
+/* ---------- Хиро судит группы и объявления, а не только кампании (Дмитрий, 28.11.2026) ----------
+   «Группа 22 $ за лид, а Хиро молчит»: кампания в норме за счёт соседней группы, и судья её не трогал. Теперь на «Сьогодні» каждая
+   работающая группа и каждое объявление судятся отдельно: окно 4 дня (3 полных + сегодня) и окно 2 дня (вчера + сегодня), возраст
+   (обучение: до 7 дней и меньше 50 лидов за неделю — норма ×1,3 / ×1,15), сравнение показа, CTR и «клик→лид» с соседями по кампании.
+   Вывод один: выключить (уходит в ленту, в Meta — после «Да») или держать — с суммой, после которой стоп. Цифры — из ad_funnel (PLA). */
+function tdPlaFresh(p, A){ if (!A.at || A.re || Date.now() - A.at < 15 * 60000 || !sb) return; A.re = 1;
+  const q = (a, b) => Promise.resolve(sb.rpc("ad_funnel", {p:p.id, d1:plD(a), d2:plD(b)})).then(r => r.error ? null : r.data || [], () => null);
+  Promise.all([q(0, 0), q(-1, -1)]).then(([t0, y1]) => { A.re = 0; A.at = Date.now(); if (t0 && y1 && PLA[p.id] === A) { A.t0 = t0; A.y1 = y1; render(); } }); }
+function tdDeep(ps, att){ if (PR.mode !== "t" || typeof PLA === "undefined" || typeof plAcctLoad !== "function") return [];
+  const out = [], d0 = prToday(), hour = +new Date().toLocaleString("en-GB", {timeZone:"Europe/Kyiv", hour:"2-digit", hour12:false}).slice(0, 2);
+  const wl = L(" за 4 дні ("," за 4 дня (") + prDM(prShift(d0, -3)) + "–" + prDM(d0) + ")", add = (a, b) => ({s:a.s + b.s, i:a.i + b.i, c:a.c + b.c, l:a.l + b.l});
+  ps.forEach(p => { const x = prOf(p); if (!x.cur) return; plAcctLoad(p); const A = PLA[p.id]; if (!A || A.load || !A.t0) return; tdPlaFresh(p, A);
+    const cur = prCur(p), m = n => prM(n, cur);
+    x.cur.filter(o => (o.prov || "meta") === "meta" && o.spend > 0 && tfRow(p, o) && !att.some(a => a.p === p && a.o.id === o.id)).forEach(o => {
+      const f = (p.funnels || []).find(z => z.id === fxFunnel(p, o)), cap = f ? prT(f, p) : 0; if (!cap) return;
+      const unit = (k, nm) => { const S = rows => plSumR((rows || []).filter(k)), t = S(A.t0), y = S(A.y1), d3 = S(A.d3), w7 = S(A.w7), W = add(t, d3), Y2 = add(t, y);
+        const age = Math.max(0, ...(A.all || []).filter(k).map(r => +r.days || 0)) + 1, learn = age <= 7 && w7.l + t.l < 50, lagOf = z => z.s > 0 ? (z.s - t.s * (1 - HJ.lag)) / z.s : 1;
+        const J = judgeCpl({spend:W.s, leads:W.l, target:cap, ld:learn ? age : null, hour, lag:lagOf(W)}), J2 = judgeCpl({spend:Y2.s, leads:Y2.l, target:cap, ld:learn ? age : null, hour, lag:lagOf(Y2)});
+        return {nm, t, y, d3, w7, W, Y2, age, learn, J, J2, stop:J.verdict === "bad" || (J2.confBad >= 0.99 && Y2.s >= 3 * J2.Teff)}; };
+      const cp = (l, s) => l ? m(s / l) : m(s) + L(" без лідів"," без лидов");
+      /* чем юнит хуже соседей: самое большое отставание из показа, CTR и «клик→лид» (от 25%) */
+      const gap = (u, sib) => { const a = plFun(u.W), b = plFun(sib); if (!sib.s || !a.cpm) return "";
+        const g = [[b.cpm ? a.cpm / b.cpm : 0, L("показ дорожчий: CPM ","показ дороже: CPM ") + m(a.cpm) + L(" проти "," против ") + m(b.cpm)], [a.ctr && b.ctr ? b.ctr / a.ctr : 0, L("клікають рідше: CTR ","кликают реже: CTR ") + prPct(a.ctr) + L(" проти "," против ") + prPct(b.ctr)],
+          [b.cr ? (a.cr ? b.cr / a.cr : 9) : 0, L("з кліку в лід ","из клика в лид ") + prPct(a.cr) + L(" проти "," против ") + prPct(b.cr)]].sort((q, w) => w[0] - q[0])[0];
+        return g[0] >= 1.25 ? g[1] : ""; };
+      const nd = u => plural(u.age, L("день","день"), L("дні","дня"), L("днів","дней")), was = u => { const b = {s:u.w7.s - u.y.s, l:u.w7.l - u.y.l}; return b.l >= 5 && b.s > 0 ? L(", раніше (",", раньше (") + prDM(prShift(d0, -7)) + "–" + prDM(prShift(d0, -2)) + L(") лід був ",") лид был ") + m(b.s / b.l) : ""; };
+      const days = u => u.learn ? L(" Працює "," Работает ") + nd(u) + was(u) + L(". Навчання ще йде — норму на нього вже підняв до ",". Обучение еще идет — норму на него уже поднял до ") + m(u.J.Teff) + L(", але ціна все одно вища.",", но цена все равно выше.") : L(" Працює "," Работает ") + nd(u) + was(u) + L(" — статус «Навчання» в Meta цього не пояснює."," — статус «Обучение» в Meta этого не объясняет.");
+      const hist = u => L("Сьогодні ","Сегодня ") + cp(u.t.l, u.t.s) + (u.y.s ? L(", учора ",", вчера ") + cp(u.y.l, u.y.s) : "") + "," + wl + " " + cp(u.W.l, u.W.s) + L(" при цілі "," при цели ") + m(cap) + ".";
+      const push = (lv, t, name, h, key) => out.push({p, f, c:"meta", o:Object.assign({}, o, {name}), j:{lv, t}, h, tk:key});
+      const sids = [...new Set(A.t0.filter(r => r.campaign_id === o.id && +r.spend > 0).map(r => r.adset_id))];
+      const sets = sids.map(sid => Object.assign(unit(r => r.adset_id === sid, (A.t0.find(r => r.adset_id === sid) || {}).adset_name || sid), {sid}));
+      sets.forEach(u => { const key = "td:" + u.sid + ":" + d0 + ":", sibs = sets.filter(z => z !== u), sib = sibs.reduce((a, z) => add(a, z.W), {s:0, i:0, c:0, l:0}), g = sibs.length ? gap(u, sib) : "";
+        const best = sibs.filter(z => z.W.l >= 5 && z.W.s / z.W.l <= u.J.Teff).sort((a, b) => a.W.s / a.W.l - b.W.s / b.W.l)[0];
+        if (u.stop && sets.length > 1) return push("crit", L("Група дорожча за ціль","Группа дороже цели"), u.nm + " · " + o.name, {key:key + "ps", title:L("Вимкнути групу «","Выключить группу «") + u.nm + "»",
+          why:hist(u) + L(" Шанс, що це розкид, "," Шанс, что это разброс, ") + Math.max(1, Math.round(Math.min(u.J.q, u.J2.q) * 100)) + "%." + days(u) + (g ? L(" Проти інших груп кампанії "," Против других групп кампании ") + g + "." : "") + (best ? L(" Група «"," Группа «") + best.nm + L("» дає лід за ","» дает лид по ") + m(best.W.s / best.W.l) + L(" — гроші краще працюють там."," — деньги лучше работают там.") : ""),
+          payload:{op:"pause_set", id:u.sid, cid:o.id, name:u.nm, cname:o.name, facts:[[L("Сьогодні","Сегодня"), cp(u.t.l, u.t.s), true], [L("4 дні","4 дня"), cp(u.W.l, u.W.s), true], [L("Ціль","Цель"), m(cap), false]], gain:best ? L("Залишиться група з лідом за ","Останется группа с лидом по ") + m(best.W.s / best.W.l) : L("Зупинить витрати дорожче за ціль","Остановит расход дороже цели")}}, u.sid + "|set");
+        const tc = u.t.l ? u.t.s / u.t.l : 0, dear = u.t.l ? tc >= 1.5 * u.J.Teff : u.t.s >= 2 * u.J.Teff;
+        if (!u.stop && dear && sets.length > 1) return push("warn", u.learn ? L("Група в навчанні","Группа в обучении") : L("Група дорожча сьогодні","Группа дороже сегодня"), u.nm + " · " + o.name, {key:key + "w", title:u.learn ? L("Тримати до кінця навчання","Держать до конца обучения") : L("Тримати до завтра","Держать до завтра"),
+          why:hist(u) + days(u) + L(" Поки що це може бути розкид (шанс "," Пока это может быть разброс (шанс ") + Math.round(u.J.q * 100) + L("%). Якщо завтра лід знову буде дорожчий за ","%). Если завтра лид снова будет дороже ") + m(1.5 * u.J.Teff) + L(" — запропоную вимкнути."," — предложу выключить.") + (g ? L(" Слабке місце: "," Слабое место: ") + g + "." : ""),
+          payload:{op:"watch", level:"adset", id:u.sid, cid:o.id, name:u.nm, cname:o.name}}, u.sid + "|set");
+        if (u.stop) return; /* одна группа в кампании и она плохая — это уже решает судья кампании */
+        /* объявления внутри группы: плохое само по себе, а без него группа в норме */
+        const aids = [...new Set(A.t0.filter(r => r.adset_id === u.sid && +r.spend > 0).map(r => r.ad_id))]; if (aids.length < 2) return;
+        const ads = aids.map(id => Object.assign(unit(r => r.ad_id === id && r.adset_id === u.sid, (A.t0.find(r => r.ad_id === id) || {}).ad_name || id), {id})).filter(a => a.stop).sort((a, b) => b.J.confBad - a.J.confBad || b.W.s - a.W.s);
+        const w = ads[0]; if (!w) return; const rl = u.W.l - w.W.l, after = rl > 0 ? (u.W.s - w.W.s) / rl : 0, ga = gap(w, {s:u.W.s - w.W.s, i:u.W.i - w.W.i, c:u.W.c - w.W.c, l:rl});
+        push("crit", L("Оголошення дорожче за ціль","Объявление дороже цели"), w.nm + " · " + u.nm, {key:"td:" + o.id + ":" + d0 + ":pa:" + w.nm, title:L("Вимкнути оголошення «","Выключить объявление «") + w.nm + "»",
+          why:L("Група «","Группа «") + u.nm + "». " + hist(w) + L(" Шанс, що це розкид, "," Шанс, что это разброс, ") + Math.max(1, Math.round(Math.min(w.J.q, w.J2.q) * 100)) + "%." + (ga ? L(" Проти інших оголошень групи "," Против других объявлений группы ") + ga + "." : "") + (after ? L(" Без нього лід у групі ~"," Без него лид в группе ~") + m(after) + L(" замість "," вместо ") + cp(u.W.l, u.W.s) + "." : ""),
+          payload:{op:"pause_ad", cid:o.id, name:w.nm, cname:o.name, facts:[[L("Сьогодні","Сегодня"), cp(w.t.l, w.t.s), true], [L("4 дні","4 дня"), cp(w.W.l, w.W.s), true], [L("Ціль","Цель"), m(cap), false]], gain:after ? L("Лід у групі стане ~","Лид в группе станет ~") + m(after) : L("Зупинить витрати без лідів","Остановит расход без лидов")}}, u.sid + "|" + w.id + "|ad"); }); }); });
+  return out; }
 const TD_KEY = "heyrow_today";
 /* ---------- решение Хиро по проблемной кампании ----------
    Хиро сам выбирает одно действие: выключить кампанию без лидов, выключить худшее объявление или оставить до завтра.
    Действие уходит в ленту автопилота (функция pilot, action propose); в Meta — только после «Да», ночью. */
-function hiroPlan(a){ const x = prOf(a.p), cur = prCur(a.p), cap = prT(a.f, a.p), o = a.o, m = n => prM(n, cur);
+function hiroPlan(a){ if (a.h) return a.h; const x = prOf(a.p), cur = prCur(a.p), cap = prT(a.f, a.p), o = a.o, m = n => prM(n, cur);
   const ads = (x.ads || []).filter(d => d.cid === o.id && d.spend > 0), key = "td:" + o.id + ":" + prToday() + ":";
   const J = cap ? prJ(o, cap) : null, lw = J ? J.ld : null, cplO = o.leads ? o.spend / o.leads : 0;
   /* худшее объявление: само «плохо» по статистике, и без него кампания в норме */
