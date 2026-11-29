@@ -507,7 +507,7 @@ function plDeep(p, A){ const k = p.id + A.f.id, D = PLD[k], T = A.T;
 function plAcctCard(p){ return plAcctAll(p).filter(A => typeof tfAcct !== "function" || tfAcct(A)).map(A => plAcctOne(p, A)).join(""); }
 function plAcctOne(p, A){ plAcctPush(p, A); const F = plFix(p, A); plFixPush(p, A, F); plConcl(p, A); const m = v => plMoney(v),
     /* есть лиды сегодня (≥3) — цифры воронки за сегодня против 3 полных дней (Дмитрий, 25.11: «вывод про сегодня, а CTR и цена лида — за неделю, не сходится»); иначе 7 дней против 3 недель */
-    f7 = A.now ? A.now.fun : A.f7, fb = A.now ? plFun(A.t3) : A.fb, refLab = A.now ? L("до 3 днів","к 3 дням") : L("до 3 тижнів","к 3 неделям"), k = p.id + A.f.id, C = PLC[k] || {H:[], head:"", good:[]};
+    f7 = A.now ? A.now.fun : A.f7, fb = A.now ? plFun(A.t3) : A.fb, refLab = A.now ? L("сьогодні проти 3 днів","сегодня против 3 дней") : L("до 3 тижнів","к 3 неделям"), k = p.id + A.f.id, C = PLC[k] || {H:[], head:"", good:[]};
   const cell = (lab, v, b, fmt, worseUp) => { const ch = b ? v / b - 1 : 0, bad = worseUp ? ch > 0.15 : ch < -0.15; return `<div><span>${lab}</span><b${bad ? ' class="is-bad"' : ""}>${fmt(v)}</b><small>${b ? (ch > 0 ? "+" : "") + Math.round(ch * 100) + "% " + refLab : ""}</small></div>`; };
   const D = PLD[k], nAds = D && D.ads ? D.ads.filter(a => a.s > 0).length : 0;
   const hyps = C.H.map((h, i) => plHState(A, h.c) ? "" : plHypCard(p, A, h, i)).join("");
