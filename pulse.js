@@ -150,7 +150,7 @@ const prKpi = (l, v, d) => `<div class="kpi"><small>${l}</small><strong>${v}</st
 const DOODLE_CIRCLE = '<svg class="dd" viewBox="0 0 200 70" preserveAspectRatio="none" aria-hidden="true"><path d="M24 38C10 14 78 4 128 8c44 4 62 30 28 46-40 18-128 12-134-14-3-14 22-26 58-29"/></svg>';
 function prHero(cpl, pcpl, cur, cap, note){ if (!cpl) return ""; const td0 = note && typeof note === "object";
   const d = pcpl ? cpl / pcpl - 1 : 0, pc = Math.round(Math.abs(d) * 100) + "%", same = !pcpl || Math.abs(d) < 0.03;
-  const cmp = pcpl ? (same ? L("як у минулому періоді","как в прошлом периоде") : `<span class="${d < 0 ? "d-plus" : "d-minus"}">${d < 0 ? "−" : "+"}${pc}</span> ${td0 ? L("до вчора (","ко вчера (") + prM(pcpl, cur) + ")" : L("до минулого періоду","к прошлому периоду")}`) : "";
+  const cmp = pcpl ? (same ? L("як у минулому періоді","как в прошлом периоде") : `<span class="${d < 0 ? "d-plus" : "d-minus"}">${d < 0 ? "−" : "+"}${pc}</span> ${td0 ? L("до вчора (","к вчерашнему (") + prM(pcpl, cur) + ")" : L("до минулого періоду","к прошлому периоду")}`) : "";
   /* «Сегодня»: подорожание за неполный день — не повод паниковать (Dmitry 27.11.2026). До 10:00 Киева или при < 5 лидах цена ещё выровняется;
      после — Хиро следит каждый час; «готую план» — только когда судья нашёл критичную кампанию. Рядом — цена за прошлые полные дни. */
   const td = note && typeof note === "object" ? note : null, calm = td && d > 0 && !td.crit, early = calm && (td.hour < 10 || td.leads < 5);
