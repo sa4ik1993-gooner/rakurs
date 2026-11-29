@@ -366,6 +366,16 @@ const foldSt = () => { try { return JSON.parse(localStorage.getItem(FOLD_KEY) ||
 const fold = (id, title, sum, body, def) => { const st = foldSt(), open = id in st ? st[id] : !!def;
   return `<details class="panel fold" data-fold="${esc(id)}"${open ? " open" : ""}><summary><span class="tag">${title}</span>${sum ? `<span class="fsum">${sum}</span>` : ""}<span class="fchev">${ico("chevron")}</span></summary><div class="fold__b">${body}</div></details>`; };
 document.addEventListener("toggle", e => { const d = e.target; if (!d.dataset || !d.dataset.fold) return; const st = foldSt(); st[d.dataset.fold] = d.open; try { localStorage.setItem(FOLD_KEY, JSON.stringify(st)); } catch (e2) { /* */ } }, true);
+/* «Як іде»: цели и декомпозиция видны сразу при открытии воронки (Дмитрий, 29.11.2026: «это основное, без чего нельзя запускаться»).
+   План на месяц → пути к деньгам с процентами и чеком → выручка с лида, цель лида, факт, окупаемость → вывод. Правка — в «Налаштуваннях». */
+function fGoalsCard(f, p, ge){ const hasDec = typeof decCalc === "function", x = hasDec ? decCalc(f, p) : null, t = fT(f, p), ok = f.tg.pay > 0 && x && x.rpl > 0;
+  const head = `<div class="row sp"><span class="tag">${L("Цілі й декомпозиція","Цели и декомпозиция")}</span>${ok ? `<button type="button" class="lnk" data-act="wsFtab" data-v="set">${L("Змінити","Изменить")}</button>` : ""}</div>`;
+  if (!ok) return `<div class="panel">${head}${empty(L("Цілі не заповнено","Цели не заполнены"), L("Без плану оплат і декомпозиції запускати не можна: Хіро не знає, скільки може коштувати лід і чи окупиться реклама.","Без плана оплат и декомпозиции запускать нельзя: Хиро не знает, сколько может стоить лид и окупится ли реклама."), `<button type="button" class="btn btn--sm" data-act="wsFtab" data-v="set">${L("Заповнити цілі","Заполнить цели")}</button>`)}</div>`;
+  const plan = [[L("План оплат на місяць","План оплат в месяц"), num(t.pay)], [L("Потрібно лідів","Нужно лидов"), num(Math.round(t.leads))], [L("Бюджет","Бюджет"), money(t.bud)], [L("Виручка","Выручка"), money(t.rev)]];
+  const rows = x.rows.map((r, i) => { const on = typeof decOn === "function" ? decOn(r) : true, st = (r.s || []).filter(s => decPct(s[1])), full = on && st.length && decPct(r.c) > 0;
+    return `<li${on ? "" : ' class="is-off"'}><b>${esc(r.n || "—")}</b><span class="decpath">${full ? st.map(s => esc(s[0]) + " " + dec(decPct(s[1]), decPct(s[1]) % 1 ? 1 : 0).replace(/,0$/, "") + "%").join(" · ") + " · " + L("чек ","чек ") + decMoney(decPct(r.c)) : on ? L("не заповнено — у розрахунок не входить","не заполнено — в расчет не входит") : L("вимкнено","выключено")}</span>${full ? `<span class="num">${dec(x.per[i] * (1 - (x.fee || 0) / 100))} $ ${L("з ліда","с лида")}</span>` : ""}</li>`; }).join("");
+  return `<div class="panel">${head}<div class="kpis kpis--4">${plan.map(k => `<div class="kpi"><small>${k[0]}</small><strong>${k[1]}</strong></div>`).join("")}</div>
+    <ul class="fgd">${rows}</ul><div class="decsum">${decSumH(x, p, f)}</div>${geList(ge)}</div>`; }
 function vFunnel(f, p){
   const ch = fChain(f,p), t = W.ftab, hasConn = Object.values(p.conn).some(Boolean);
   const ready = [[L("Офер і ціна","Оффер и цена"),ch[0][2]],[L("ЦА: хоча б один сегмент","ЦА: хотя бы один сегмент"),ch[1][2]],[L("Лендинг","Лендинг"),ch[2][2]],[L("Креативи: від трьох","Креативы: от трех"),ch[3][2]],[L("Цілі воронки","Цели воронки"),ch[4][2]],[L("Кабінети позначено до підключення","Кабинеты отмечены к подключению"),hasConn]];
@@ -418,7 +428,7 @@ function vFunnel(f, p){
   const tabs = FTABS().map(x => `<button type="button" data-act="wsFtab" data-v="${x[0]}" aria-pressed="${T === x[0]}">${x[1]}${x[0] === "launch" && rd < ready.length ? ` <small class="sub">${rd}/${ready.length}</small>` : ""}</button>`).join("");
   const ge = typeof geFunnel === "function" ? geFunnel(f, p) : [], tg = fT(f, p);
   const view = {
-    go: () => `<div class="panel"><div class="row sp"><span class="tag">${L("Цілі воронки","Цели воронки")}</span><button type="button" class="lnk" data-act="wsFtab" data-v="set">${L("Змінити цілі","Изменить цели")}</button></div>${geList(ge)}</div>
+    go: () => `${fGoalsCard(f, p, ge)}
       ${factPanel(p, f)}
       ${(() => { const tr = typeof trReport === "function" ? trReport(p, f) : ""; return tr ? fold("tr:" + f.id, L("Трекер проти Meta","Трекер против Meta"), "", tr, false) : ""; })()}
       ${(() => { const a = askPanel(p, f); return a ? fold("ask:" + f.id, L("Питання до даних","Вопрос к данным"), "", a, false) : ""; })()}`,
