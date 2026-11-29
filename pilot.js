@@ -543,7 +543,7 @@ function plHypCard(p, A, h, i, mode){ if (PLHX[plHypKey(p, A, h)]) return ""; co
   const fx0 = (A.f.fix || {})[h.c]; let after = null;
   if (fx0) { plSinceLoad(p, A, fx0); const X = PLDF[p.id + A.f.id];
     if (X && X.tot && X.since === fx0) { const t = X.tot, v = h.c === "lpv" ? (t.lc ? t.lpv / t.lc : 0) : (t.lpv ? t.l / t.lpv : 0), nEnough = h.c === "lpv" ? t.lc >= 100 : t.lpv >= 150;
-      after = [L("Після виправлення ","После исправления ") + plDM(fx0), (v ? plPct(v) : "—") + " · " + (h.c === "lpv" ? t.lc + L(" кліків"," кликов") : t.lpv + L(" відкриттів"," открытий")) + (nEnough ? "" : L(" · замало даних"," · мало данных")), false]; }
+      after = [L("Після виправлення ","После исправления ") + plDM(fx0), (v ? plPct(v) : "—") + " · " + (h.c === "lpv" ? plural(+t.lc || 0, L("клік","клик"), L("кліки","клика"), L("кліків","кликов")) : plural(+t.lpv || 0, L("відкриття","открытие"), L("відкриття","открытия"), L("відкриттів","открытий"))) + (nEnough ? "" : L(" · замало даних"," · мало данных")), false]; }
     else after = [L("Після виправлення ","После исправления ") + plDM(fx0), L("збираю дані…","собираю данные…"), false]; }
   const facts = [h.cpl ? [L("Очікуваний лід","Ожидаемый лид"), "≈" + m(h.cpl), false] : null, after, [L("Перевірка за 3 дні","Проверка за 3 дня"), h.chk, false]].filter(Boolean);
   const fx = (A.f.fix || {})[h.c], dsx = PLDF[p.id + A.f.id];

@@ -24,7 +24,7 @@ function trPanel(p){
   const live = s.last && Date.now() - Date.parse(s.last) < 7 * 864e5, seen = Object.keys(s.seen || {}), adm = canAdmin();
   const foreign = (s.hosts || []).length ? [] : seen;
   const fun = p.funnels.map(f => { const x = (s.funnels || {})[f.id];
-    return `<div class="trf"><div class="row sp"><b>${esc(f.name)}</b>${x ? pill("good", num(x.leads) + L(" лідів · "," лидов · ") + num(x.views) + L(" переглядів"," просмотров")) : pill("mute", L("подій ще немає","событий еще нет"))}</div>
+    return `<div class="trf"><div class="row sp"><b>${esc(f.name)}</b>${x ? pill("good", pLd(x.leads) + " · " + plural(+x.views || 0, L("перегляд","просмотр"), L("перегляди","просмотра"), L("переглядів","просмотров"))) : pill("mute", L("подій ще немає","событий еще нет"))}</div>
       <div class="row trc"><code class="mono">${esc(trTag(s.key, f.id))}</code><button type="button" class="btn btn--sm" data-act="trCopy" data-v="${esc(f.id)}">${L("Копіювати","Копировать")}</button></div></div>`; }).join("");
   return `<div class="panel tr"><div class="row sp"><h2>${L("Трекер HEYROW","Трекер HEYROW")}</h2><span class="row">${live ? pill("good", L("працює · ","работает · ") + trAgo(s.last)) : pill("warn", L("ще не стоїть на сайті","еще не стоит на сайте"))}</span></div>
     <p class="sub">${L("Ключ проєкту: ","Ключ проекта: ")}<b class="mono">${esc(s.key)}</b> · ${L("за 7 днів: ","за 7 дней: ")}${num((s.kinds || {}).lead || 0)} ${L("лідів","лидов")}, ${num((s.kinds || {}).view || 0)} ${L("переглядів","просмотров")}${(s.kinds || {}).pay ? ", " + num(s.kinds.pay) + L(" оплат"," оплат") : ""}</p>
