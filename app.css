@@ -1944,3 +1944,10 @@ body:has(.mpop) .modal{z-index:62}
 .fgd li b{flex:0 0 220px;min-width:0}.fgd li .decpath{flex:1 1 280px;min-width:0}.fgd li .num{font:700 var(--t-body) var(--font-display);white-space:nowrap}
 .fgd li.is-off b{color:var(--muted);font-weight:500}
 @media (max-width:640px){.fgd li b{flex-basis:100%}}
+
+/* «Реклама»: название кампании — стрелка, значок площадки и название в одну строку, аккаунт под названием (30.11.2026) */
+.rkn{display:flex;align-items:flex-start;gap:var(--s-2);min-width:0}
+.rkn .mlt,.rkn .chi{flex:0 0 auto;margin-top:2px}
+.rkn__t{min-width:0;display:flex;flex-direction:column;gap:2px;align-items:flex-start}
+.rkn__t .lnk{display:block;text-align:left;overflow-wrap:anywhere;white-space:normal}
+.rktw td:nth-child(2){min-width:140px}
