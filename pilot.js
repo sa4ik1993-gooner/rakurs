@@ -717,7 +717,7 @@ document.addEventListener("change", e => { const t = e.target; if (!t.dataset) r
   if (t.dataset.pltn) { ed.tg_notify = Object.assign({}, ed.tg_notify || {}, {[t.dataset.pltn]: t.checked}); }
   if (t.dataset.placc) { ed.account_ids = t.checked ? [...new Set(ed.account_ids.concat(t.dataset.placc))] : ed.account_ids.filter(x => x !== t.dataset.placc); } });
 Object.assign(ACT, {
-  plzRules(d){ W.cur = d.p; W.fun = d.fid; W.ftab = "goals"; MP.fold = MP.fold || {}; save(); setTimeout(() => { const el = document.querySelector(".fm"); if (el) el.scrollIntoView({behavior:"smooth", block:"center"}); }, 150); },
+  plzRules(d){ W.cur = d.p; W.fun = d.fid; W.ftab = "set"; MP.fold = MP.fold || {}; save(); setTimeout(() => { const el = document.querySelector(".fm"); if (el) el.scrollIntoView({behavior:"smooth", block:"center"}); }, 150); },
   apbToggle(d){ const p = W.projs.find(x => x.id === d.p), r = PL.st[d.p]; if (!p || !r || !r.ok) return false; if (!PL.edit[d.p]) PL.edit[d.p] = plDefaults(p, r.settings);
     PL.edit[d.p].enabled = !(r.settings && r.settings.enabled); return ACT.plSave({p:d.p}); },
   plSetOpen(d){ PL.set = d.p; },

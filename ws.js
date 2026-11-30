@@ -356,8 +356,9 @@ function calcP(p){ const c = pT(p); return `<div class="kpis">${[[L("Вируч�
   ${typeof geList === "function" ? geList(geProject(p)) : ""}`; }
 function calcF(f, p){ const x = fT(f,p); return `<div class="kpis">${[[L("Бюджет","Бюджет"),money(x.bud)],[L("Лідів","Лидов"),num(x.leads)],[L("Оплат","Оплат"),num(x.pay)],[L("Виручка","Выручка"),money(x.rev)],[L("Гранична ціна","Потолок лида"),capT(x)]].map(k=>`<div class="kpi"><span class="tag">${k[0]}</span><strong>${k[1]}</strong></div>`).join("")}</div>${typeof geList === "function" ? geList(geFunnel(f, p)) : ""}`; }
 /* Воронка — три вкладки: «Как идёт» (цели и факт), «Запуск» (креативы, лендинги, запуск), «Настройки» (анамнез, ЦА, цели, правила). */
-const FTABS = () => [["go", L("Як іде","Как идет")], ["launch", L("Запуск","Запуск")], ["set", L("Налаштування","Настройки")]];
-const ftNorm = t => ({an:"set", aud:"set", goals:"set", land:"launch", cr:"launch"})[t] || (["go", "launch", "set"].includes(t) ? t : "go");
+/* «Декомпозиція» — отдельный пункт рядом с «Як іде» (Дмитрий, 30.11.2026): цели, план и «Звідки гроші з 1 000 лідів» */
+const FTABS = () => [["go", L("Як іде","Как идет")], ["dec", L("Декомпозиція","Декомпозиция")], ["launch", L("Запуск","Запуск")], ["set", L("Налаштування","Настройки")]];
+const ftNorm = t => ({an:"set", aud:"set", goals:"dec", land:"launch", cr:"launch"})[t] || (["go", "dec", "launch", "set"].includes(t) ? t : "go");
 /* свёрнутый блок с одной строкой итога; что раскрыто — запоминается в браузере */
 const FOLD_KEY = "heyrow_fold";
 /* «Подробнее»: таблица под строкой, сверху остаются цифры и выводы */
@@ -369,8 +370,8 @@ document.addEventListener("toggle", e => { const d = e.target; if (!d.dataset ||
 /* «Як іде»: цели и декомпозиция видны сразу при открытии воронки (Дмитрий, 29.11.2026: «это основное, без чего нельзя запускаться»).
    План на месяц → пути к деньгам с процентами и чеком → выручка с лида, цель лида, факт, окупаемость → вывод. Правка — в «Налаштуваннях». */
 function fGoalsCard(f, p, ge){ const hasDec = typeof decCalc === "function", x = hasDec ? decCalc(f, p) : null, t = fT(f, p), ok = f.tg.pay > 0 && x && x.rpl > 0;
-  const head = `<div class="row sp"><span class="tag">${L("Цілі й декомпозиція","Цели и декомпозиция")}</span>${ok ? `<button type="button" class="lnk" data-act="wsFtab" data-v="set">${L("Змінити","Изменить")}</button>` : ""}</div>`;
-  if (!ok) return `<div class="panel">${head}${empty(L("Цілі не заповнено","Цели не заполнены"), L("Без плану оплат і декомпозиції запускати не можна: Хіро не знає, скільки може коштувати лід і чи окупиться реклама.","Без плана оплат и декомпозиции запускать нельзя: Хиро не знает, сколько может стоить лид и окупится ли реклама."), `<button type="button" class="btn btn--sm" data-act="wsFtab" data-v="set">${L("Заповнити цілі","Заполнить цели")}</button>`)}</div>`;
+  const head = `<div class="row sp"><span class="tag">${L("Цілі й декомпозиція","Цели и декомпозиция")}</span>${ok ? `<button type="button" class="lnk" data-act="wsFtab" data-v="dec">${L("Змінити","Изменить")}</button>` : ""}</div>`;
+  if (!ok) return `<div class="panel">${head}${empty(L("Цілі не заповнено","Цели не заполнены"), L("Без плану оплат і декомпозиції запускати не можна: Хіро не знає, скільки може коштувати лід і чи окупиться реклама.","Без плана оплат и декомпозиции запускать нельзя: Хиро не знает, сколько может стоить лид и окупится ли реклама."), `<button type="button" class="btn btn--sm" data-act="wsFtab" data-v="dec">${L("Заповнити цілі","Заполнить цели")}</button>`)}</div>`;
   const plan = [[L("План оплат на місяць","План оплат в месяц"), num(t.pay)], [L("Потрібно лідів","Нужно лидов"), num(Math.round(t.leads))], [L("Бюджет","Бюджет"), money(t.bud)], [L("Виручка","Выручка"), money(t.rev)]];
   const rows = x.rows.map((r, i) => { const on = typeof decOn === "function" ? decOn(r) : true, st = (r.s || []).filter(s => decPct(s[1])), full = on && st.length && decPct(r.c) > 0;
     return `<li${on ? "" : ' class="is-off"'}><b>${esc(r.n || "—")}</b><span class="decpath">${full ? st.map(s => esc(s[0]) + " " + dec(decPct(s[1]), decPct(s[1]) % 1 ? 1 : 0).replace(/,0$/, "") + "%").join(" · ") + " · " + L("чек ","чек ") + decMoney(decPct(r.c)) : on ? L("не заповнено — у розрахунок не входить","не заполнено — в расчет не входит") : L("вимкнено","выключено")}</span>${full ? `<span class="num">${dec(x.per[i] * (1 - (x.fee || 0) / 100))} $ ${L("з ліда","с лида")}</span>` : ""}</li>`; }).join("");
@@ -437,9 +438,9 @@ function vFunnel(f, p){
       ${fold("cr:" + f.id, L("Креативи й тексти","Креативы и тексты"), String(f.crs.length), sec("cr"), !f.crs.length)}
       ${fold("land:" + f.id, L("Лендинги","Лендинги"), String(f.lands.length), sec("land"), !f.lands.length)}
       ${(() => { const r = rsPanel(p, f); return r ? fold("rs:" + f.id, L("Дослідження воронки","Исследование воронки"), f.research ? L("є","есть") : "", r, false) : ""; })()}`,
+    dec: () => sec("goals"),
     set: () => `${fold("an:" + f.id, L("Анамнез воронки","Анамнез воронки"), esc([f.an.offer, f.tg.check ? (num(f.tg.check) + " $") : ""].filter(Boolean).join(" · ")), sec("an"), !(f.an.offer && f.tg.check))}
       ${fold("aud:" + f.id, L("Аудиторія","Аудитория"), String(fSegs(f, p).length), sec("aud"), false)}
-      ${fold("goals:" + f.id, L("Цілі й план","Цели и план"), num(tg.pay) + L(" оплат · гранична ціна ліда $"," оплат · потолок лида $") + dec(tg.cap), sec("goals"), !f.tg.pay)}
       ${typeof fxMatchPanel === "function" ? (() => { const m = fxMatchPanel(p, f); return m ? fold("rules:" + f.id, L("Які кампанії належать до воронки","Какие кампании относятся к воронке"), "", m, false) : ""; })() : ""}`,
   };
   return `<button class="back" data-act="wsBackF">← ${esc(p.name)}</button>
@@ -463,7 +464,7 @@ function ownAudStep(o){ return `<p class="sub">${L("Хто купує. Можн�
 
 /* ---------- оболочка ---------- */
 /* нижняя навигация на телефоне: разделы компании под большим пальцем; разделы проекта остаются полосой сверху */
-const TBI = {site:"search", ads:"campaigns", today:"today", map:"map", projects:"projects", kb:"book", team:"audiences", set:"settings", me:"user", about:"edit", aud:"audiences", goals:"budget", funnels:"funnel", conn:"connections", go:"reports", launch:"launch"};
+const TBI = {site:"search", ads:"campaigns", today:"today", map:"map", projects:"projects", kb:"book", team:"audiences", set:"settings", me:"user", about:"edit", aud:"audiences", goals:"budget", funnels:"funnel", conn:"connections", go:"reports", launch:"launch", dec:"budget"};
 function tabBar(){
   let tb = $("tabbar"); if (!tb) { tb = document.createElement("nav"); tb.id = "tabbar"; tb.className = "tabbar"; document.body.appendChild(tb); }
   const on = own() && !!W.user && !!W.co && !(CLOUD && (!CL.ready || CL.entering)); tb.hidden = !on; document.body.classList.toggle("has-tabbar", on); if (!on) { tb.innerHTML = ""; return; }
