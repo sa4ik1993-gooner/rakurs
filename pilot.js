@@ -142,12 +142,18 @@ function plLine(x, o, pay, st, money){  return x.kind === "alert" ? "" : plOff(p
     : o.op === "relaunch" ? L("Група не навчиться за такої ціни. Копія без слабких оголошень, старт о 01:00.","Группа не обучится при такой цене. Копия без слабых объявлений, старт в 01:00.")
     : o.op === "budget" ? (pay.down ? L("Зменшую втрати, поки шукаємо причину. Зміню вночі.","Уменьшаю потери, пока ищем причину. Изменю ночью.") : L("Лід стабільно дешевший за ціль, навчання пройдено. Зміню вночі.","Лид стабильно дешевле цели, обучение пройдено. Изменю ночью."))
     : o.op === "activate" ? (pay.kind === "new" ? L("Створена вимкненою й ще не крутилась. Увімкну після 00:00.","Создана выключенной и еще не крутилась. Включу после 00:00.") : L("Давала ліди дешевше за ціль, зараз вимкнена. Увімкну після 00:00.","Давала лиды дешевле цели, сейчас выключена. Включу после 00:00."))
+    : o.op === "watch" && pay.ne ? plNeLine(pay.ne, money)
     : L("Нічого не змінюю, завтра перевірю ще раз.","Ничего не меняю, завтра проверю еще раз."); }
+/* C22: что именно Хиро ждёт и по какому правилу решит завтра */
+function plNeLine(n, money){ const d = s => s ? String(s).slice(8, 10) + "." + String(s).slice(5, 7) : "";
+  if (n.res === "keep") return L("Після навчання лід у цілі — тримаю. Дні навчання в оцінку більше не беру.","После обучения лид в цели — держу. Дни обучения в оценку больше не беру.");
+  return (n.left > 0 ? L("До кінця навчання ","До конца обучения ") + n.left + L(" лід. — не вимикаю. ",". лид. — не выключаю. ") : L("Навчання щойно завершилось — не вимикаю. ","Обучение только что завершилось — не выключаю. "))
+    + L("Завтра (","Завтра (") + d(n.check) + L(") дивлюсь день після навчання: лід до ",") смотрю день после обучения: лид до ") + money(n.cap) + L(" — тримаю, дорожче — запропоную вимкнути."," — держу, дороже — предложу выключить."); }
 function plRow(p, x, dis, top){ const pay = x.payload || {}, rep = x.kind === "report";
   const day = x.exec_on ? x.exec_on.slice(8, 10) + "." + x.exec_on.slice(5, 7) : "", T = Number((((PL.st[p.id] || {}).settings) || {}).target_cpl) || 0, money = v => plMoney(v);
   if (rep) { const rt = plTr(x.title) || L("Звіт","Отчет"), same = plIsUk(plStrip(x.body)) === (lang === "uk"); return `<li class="plc plc--rep">${hava("win", 40)}<div class="plc__m"><div class="plc__h"><b>${esc(rt)}</b><time>${esc(plTime(x.at))}</time></div><details class="more"><summary>${L("Показати звіт","Показать отчет")}${ico("chevron")}</summary><pre class="plpre">${esc(plStrip(x.body))}</pre></details></div></li>`.replace(same ? "" : /<details[\s\S]*<\/details>/, same ? "" : `<p class="sub">${L("Повний звіт приходить у Telegram.","Полный отчет приходит в Telegram.")}</p>`); }
   const o = plObj(p, x), act = plAct(x, o.op, pay), st = x.kind === "reco" ? plStat(p, x, o) : null, save = plSaveOf(p, x);
-  const title = x.kind === "reco" ? plTitle(o.op, pay, o.lv) || plTr(x.title) || L("Пропозиція","Предложение") : plTr(x.title) || L("Сигнал","Сигнал");
+  const title = x.kind === "reco" ? (pay.ne && plTr(x.title)) || plTitle(o.op, pay, o.lv) || plTr(x.title) || L("Пропозиція","Предложение") : plTr(x.title) || L("Сигнал","Сигнал");
   /* причина в цифрах: расход и лиды объекта за 3 дня; число-причина красное */
   let facts = [];
   if (st && plOff(pay)) facts = [[L("Витрачено за 3 дні","Потрачено за 3 дня"), money(st.s), !st.l], [L("Лідів","Лидов"), String(st.l), false], st.l ? [L("Ціна ліда","Цена лида"), money(st.s / st.l), !!(T && st.s / st.l > T)] : T ? [L("Ціль ліда","Цель лида"), money(T), false] : null].filter(Boolean);
@@ -248,7 +254,7 @@ function plWhyHtml(){ const w = PL.why; if (!w) return ""; const p = W.projs.fin
   const dis = r.admin ? "" : " disabled";
   const foot = x.kind !== "reco" ? "" : S ? `<button type="button" class="btn btn--main" data-act="plDecide" data-p="${p.id}" data-id="${x.id}" data-v="n"${dis}>${L("Що робити зараз","Что делать сейчас")}</button>` : x.status === "new" ? `<button type="button" class="btn btn--main" data-act="${plOff(y) ? "plOffNow" : "plDecide"}" data-p="${p.id}" data-id="${x.id}" data-v="y"${dis}>${plBtn(o.op, y)}</button><button type="button" class="btn" data-act="plDecide" data-p="${p.id}" data-id="${x.id}" data-v="n"${dis}>${L("Запропонуй інше","Предложи другое")}</button><button type="button" class="btn btn--risk uxsp" data-act="plDecide" data-p="${p.id}" data-id="${x.id}" data-v="x"${dis}>${L("Прибрати","Убрать")}</button>`
     : x.status === "scheduled" ? `${plOff(y) ? `<button type="button" class="btn btn--main" data-act="plOffNow" data-p="${p.id}" data-id="${x.id}"${dis}>${L("Вимкнути зараз","Выключить сейчас")}</button>` : ""}<button type="button" class="btn btn--risk uxsp" data-act="plDecide" data-p="${p.id}" data-id="${x.id}" data-v="c"${dis}>${L("Прибрати з графіка","Убрать из графика")}</button>` : "";
-  return uxWin({kind:"decide", type:L("Пропозиція автопілота","Предложение автопилота"), title:esc(plTitle(o.op, y, o.lv) || plTr(x.title) || L("Пропозиція","Предложение")), close:'data-act="plWhy" data-v="close"', body, foot}); }
+  return uxWin({kind:"decide", type:L("Пропозиція автопілота","Предложение автопилота"), title:esc((y.ne && plTr(x.title)) || plTitle(o.op, y, o.lv) || plTr(x.title) || L("Пропозиція","Предложение")), close:'data-act="plWhy" data-v="close"', body, foot}); }
 if (typeof ACT !== "undefined") { const _co = ACT.closeOverlay; ACT.closeOverlay = function(d){ PL.why = null; return _co ? _co.call(this, d) : undefined; }; }
 if (typeof overlay === "function") { const _plOv = overlay; overlay = function(){ const r = _plOv(); return r || (PL.why ? ["modal", plWhyHtml()] : PL.pop ? ["modal", plPopHtml()] : null); }; }
 /* ---------- «Дорого по всьому акаунту» (Дмитрий, 24.11.2026) ----------
