@@ -2046,3 +2046,8 @@ body:has(.mpop) .modal{z-index:62}
 .dsc__l{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px;font:500 13px/1.45 var(--font-ui)}
 .dsc__l li{padding:8px 10px;border-radius:var(--r-control);background:var(--paper)}
 .dsc__l li.is-ok{background:color-mix(in srgb,var(--plus) 10%,var(--surface))}.dsc__l li.is-bad{background:var(--minus-soft)}.dsc__l li.is-warn{background:color-mix(in srgb,#f2b705 16%,var(--surface))}
+/* что считается само — серым, что вводишь — белым, как в Excel */
+.dsh__st td:nth-child(3),.dsh__path td:nth-child(5),.dsh__lead td:nth-child(3),.dsh__tot td:nth-child(5){background:var(--paper)}
+.dsh__st td:nth-child(2),.dsh__path td:nth-child(4){background:var(--surface)}
+.dsc .tag{display:block;margin-bottom:var(--s-3)}
+.dsc__k{margin-bottom:var(--s-4)}
