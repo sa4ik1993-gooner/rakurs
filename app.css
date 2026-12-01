@@ -1953,3 +1953,7 @@ body:has(.mpop) .modal{z-index:62}
 .rkn__t{min-width:0;display:flex;flex-direction:column;gap:2px;align-items:flex-start}
 .rkn__t .lnk{display:block;text-align:left;overflow-wrap:anywhere;white-space:normal}
 .rktw td:nth-child(2){min-width:140px}
+/* C15: кто делает шаг задачи */
+.tss__who{display:inline-block;font:600 var(--t-label) var(--font-ui);padding:1px 8px;border-radius:999px;margin-right:6px;white-space:nowrap;background:var(--paper);color:var(--muted);border:1px solid var(--line)}
+.tss__who--yes{color:var(--ink);border-color:var(--ink)}
+.tss__who--team{color:var(--signal, var(--ink));border-style:dashed}
