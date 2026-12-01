@@ -164,10 +164,10 @@ function hiroRail(){ if (!W.user || !W.co) return "";
 function hiroChat(){ let b = $("hchat"); const on = !!(W.user && W.co);
   if (!b) { b = document.createElement("button"); b.type = "button"; b.id = "hchat"; b.className = "hchat"; b.dataset.act = "hiroAsk"; document.body.appendChild(b); }
   const say = L("Я стежу за рекламою щогодини. Спитай мене, що покращити.","Я слежу за рекламой каждый час. Спроси меня, что улучшить."), lab = L("Хіро на зв’язку","Хиро на связи");
-  const html = `<span class="hchat__say" role="status"><b>Hey!</b> ${esc(say)}</span><img class="hchat__fig" src="ui/hiro3d/hey.webp" alt="" width="88" height="118"><span class="hchat__t">${lab}</span>`;
+  const html = `<span class="hchat__hey" aria-hidden="true">Hey!</span><span class="hchat__say" role="status"><b>Hey!</b> ${esc(say)}</span><img class="hchat__fig" src="ui/hiro3d/hey.webp" alt="" width="88" height="118"><span class="hchat__t">${lab}</span>`;
   b.hidden = !on; b.setAttribute("aria-label", lab + ". " + say); if (b.dataset.h !== html) { b.innerHTML = html; b.dataset.h = html; }
-  if (on && !hiroChat.done) { hiroChat.done = 1; let seen = ""; const d = new Date().toISOString().slice(0, 10); try { seen = localStorage.getItem("hchat_say") || ""; } catch (e) {}
-    if (seen !== d) { try { localStorage.setItem("hchat_say", d); } catch (e) {} setTimeout(() => { b.classList.add("is-say"); setTimeout(() => b.classList.remove("is-say"), 7000); }, 1500); } } }
+  /* при входе — короткое «Hey!» в обводке, само тает через ~5 с (Дмитрий, 01.12.2026); полная фраза — при наведении */
+  if (on && !hiroChat.done) { hiroChat.done = 1; setTimeout(() => { b.classList.add("is-hey"); setTimeout(() => b.classList.remove("is-hey"), 5000); }, 1200); } }
 
 Object.assign(ACT, {
   /* кнопка «Відкрити розбір»: прокрутить к карточке «Дорого у воронці» в ленте */

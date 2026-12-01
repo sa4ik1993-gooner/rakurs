@@ -1298,7 +1298,12 @@ td:first-child{font:600 var(--t-body)/1.3 var(--font-ui)}
 .hchat__say{position:absolute;right:0;bottom:calc(100% + 80px);z-index:1;width:max-content;max-width:min(280px,calc(100vw - 32px));padding:var(--s-3) var(--s-4);border-radius:var(--r-panel);background:var(--surface);color:var(--ink);box-shadow:var(--pop);font:500 var(--t-small)/1.4 var(--font-ui);text-align:left;white-space:normal;opacity:0;transform:translateY(6px);transition:opacity .2s ease,transform .2s ease;pointer-events:none}
 .hchat__say b{font:800 var(--t-body)/1.2 var(--font-display);color:var(--signal);margin-right:4px}
 .hchat__say::after{content:"";position:absolute;right:150px;top:100%;border:8px solid transparent;border-top-color:var(--surface)}
-.hchat:hover .hchat__say,.hchat:focus-visible .hchat__say,.hchat.is-say .hchat__say{opacity:1;transform:none}
+.hchat:hover .hchat__say,.hchat:focus-visible .hchat__say{opacity:1;transform:none}
+/* короткое «Hey!» над головой: оранжевая обводка, появляется при входе и тает */
+.hchat__hey{position:absolute;left:46px;bottom:calc(100% + 66px);padding:4px 14px 6px;border:2px solid var(--signal);border-radius:var(--r-pill);background:var(--surface);color:var(--signal);font:800 var(--t-card)/1.1 var(--font-display);box-shadow:0 0 0 4px color-mix(in srgb,var(--signal) 18%,transparent),var(--pop);opacity:0;transform:translateY(8px) scale(.9);transition:opacity .6s ease,transform .4s ease;pointer-events:none;white-space:nowrap}
+.hchat__hey::after{content:"";position:absolute;left:18px;top:100%;width:10px;height:10px;background:var(--surface);border-right:2px solid var(--signal);border-bottom:2px solid var(--signal);transform:translateY(-5px) rotate(45deg)}
+.hchat.is-hey .hchat__hey{opacity:1;transform:none;transition:opacity .25s ease,transform .3s cubic-bezier(.3,1.6,.5,1)}
+.hchat:hover .hchat__hey{opacity:0}
 @media (prefers-reduced-motion:reduce){.hchat__fig,.hchat__say{transition:none}}
 .hchat:active{transform:translateY(1px)}
 
@@ -1320,7 +1325,7 @@ td:first-child{font:600 var(--t-body)/1.3 var(--font-ui)}
   .hchat__t{display:none}
   .hchat{padding:0 0 0 60px!important;min-height:44px;min-width:64px}
   .hchat__fig{width:62px;left:0}
-  .hchat__say{bottom:calc(100% + 46px)} .hchat__say::after{right:22px}
+  .hchat__say{bottom:calc(100% + 46px)} .hchat__say::after{right:22px} .hchat__hey{left:30px;bottom:calc(100% + 40px)}
 }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}.mt button.nd:hover{transform:none}}
 /* карта v2: узлы шире, колонки выровнены по верху, связи на уровне первой строки узла */
