@@ -161,15 +161,21 @@ function hiroRail(){ if (!W.user || !W.co) return "";
 /* «Хіро на зв’язку» справа внизу (Дмитрий, 01.12.2026: перенести Хиро из меню вправо, органично).
    Объёмный Хиро стоит на таблетке и машет; над ним облачко «Hey! Я стежу за рекламою…» — при наведении и один раз в день на 7 секунд.
    Нажатие — чат с Хиро на платформе (chat.js). Карточки Хиро в меню больше нет. */
-function hiroChat(){ let b = $("hchat"); const on = !!(W.user && W.co);
-  if (!b) { b = document.createElement("button"); b.type = "button"; b.id = "hchat"; b.className = "hchat"; b.dataset.act = "hiroAsk"; document.body.appendChild(b); }
+function hiroChat(){ let w = $("hchat"); const on = !!(W.user && W.co);
+  if (!w) { w = document.createElement("div"); w.id = "hchat"; w.className = "hchatw"; document.body.appendChild(w); }
+  /* крестик сворачивает Хиро в маленькую мордочку с «Hey!» (Дмитрий, 01.12.2026); выбор помнит браузер */
+  if (hiroChat.min === undefined) { try { hiroChat.min = localStorage.getItem("hchat_min") === "1"; } catch (e) { hiroChat.min = false; } }
   const say = L("Я стежу за рекламою щогодини. Спитай мене, що покращити.","Я слежу за рекламой каждый час. Спроси меня, что улучшить."), lab = L("Хіро на зв’язку","Хиро на связи");
-  const html = `<span class="hchat__hey" aria-hidden="true">Hey!</span><span class="hchat__say" role="status"><b>Hey!</b> ${esc(say)}</span><img class="hchat__fig" src="ui/hiro3d/hey.webp" alt="" width="88" height="118"><span class="hchat__t">${lab}</span>`;
-  b.hidden = !on; b.setAttribute("aria-label", lab + ". " + say); if (b.dataset.h !== html) { b.innerHTML = html; b.dataset.h = html; }
-  /* при входе — короткое «Hey!» в обводке, само тает через ~5 с (Дмитрий, 01.12.2026); полная фраза — при наведении */
-  if (on && !hiroChat.done) { hiroChat.done = 1; setTimeout(() => { b.classList.add("is-hey"); setTimeout(() => b.classList.remove("is-hey"), 5000); }, 1200); } }
+  const html = hiroChat.min
+    ? `<button type="button" class="hchat-mini" data-act="hiroAsk" aria-label="${esc(lab + ". " + say)}"><img src="ui/hiro/watch.webp" alt="" width="48" height="48"><span class="hchat-mini__hey">Hey!</span></button>`
+    : `<button type="button" class="hchat" data-act="hiroAsk" aria-label="${esc(lab + ". " + say)}"><span class="hchat__hey" aria-hidden="true">Hey!</span><span class="hchat__say" role="status"><b>Hey!</b> ${esc(say)}</span><img class="hchat__fig" src="ui/hiro3d/hey.webp" alt="" width="88" height="118"><span class="hchat__t">${lab}</span></button>`
+      + `<button type="button" class="hchat__x" data-act="hchatMin" aria-label="${L("Згорнути Хіро","Свернуть Хиро")}" title="${L("Згорнути","Свернуть")}">${ico("close")}</button>`;
+  w.hidden = !on; w.classList.toggle("is-min", !!hiroChat.min); if (w.dataset.h !== html) { w.innerHTML = html; w.dataset.h = html; }
+  /* при входе — короткое «Hey!» в обводке, само тает через ~5 с; полная фраза — при наведении */
+  if (on && !hiroChat.done && !hiroChat.min) { hiroChat.done = 1; setTimeout(() => { const b = w.querySelector(".hchat"); if (!b) return; b.classList.add("is-hey"); setTimeout(() => b.classList.remove("is-hey"), 5000); }, 1200); } }
 
 Object.assign(ACT, {
+  hchatMin(){ hiroChat.min = true; try { localStorage.setItem("hchat_min", "1"); } catch (e) {} hiroChat(); return false; },
   /* кнопка «Відкрити розбір»: прокрутить к карточке «Дорого у воронці» в ленте */
   hiroAcct(){ if (typeof PL !== "undefined") (W.projs || []).forEach(p => { PL.tab[p.id] = "new"; }); render(); requestAnimationFrame(() => { const el = document.querySelector(".plc--acct"); if (el) { el.scrollIntoView({behavior:"smooth", block:"center"}); el.classList.add("is-hl"); setTimeout(() => el.classList.remove("is-hl"), 1600); } }); return false; },
   /* «Спитати Хіро»: Telegram-бот Хиро, если чат подключён; иначе — лента автопилота на «Сьогодні» */

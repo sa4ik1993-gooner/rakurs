@@ -1290,20 +1290,32 @@ td:first-child{font:600 var(--t-body)/1.3 var(--font-ui)}
 .ml .mlr--v-warn em::before,.mtb .mtr--v-warn .mte::before,.ml .mlr--v-mute em::before,.mtb .mtr--v-mute .mte::before{background:var(--muted);box-shadow:none}
 
 /* ---------- кнопка чата ---------- */
-.hchat{position:fixed;right:max(var(--s-5),env(safe-area-inset-right,0px));bottom:calc(var(--s-5) + env(safe-area-inset-bottom,0px));z-index:30;display:flex;align-items:center;gap:var(--s-3);background:var(--ink);color:var(--on-dark);border:0;border-radius:var(--r-pill);padding:var(--s-1) var(--s-4) var(--s-1) var(--s-1);font:600 var(--t-body)/1 var(--font-ui);box-shadow:var(--pop);cursor:pointer}
+.hchatw{position:fixed;right:max(var(--s-5),env(safe-area-inset-right,0px));bottom:calc(var(--s-5) + env(safe-area-inset-bottom,0px));z-index:30}
+.hchat{position:relative;display:flex;align-items:center;gap:var(--s-3);background:var(--ink);color:var(--on-dark);border:0;border-radius:var(--r-pill);padding:var(--s-1) var(--s-4) var(--s-1) var(--s-1);font:600 var(--t-body)/1 var(--font-ui);box-shadow:var(--pop);cursor:pointer}
 .hchat{padding-left:84px!important;min-height:48px;overflow:visible}
 /* объёмный Хиро стоит на таблетке: ноги у нижнего края, голова над ней */
 .hchat__fig{position:absolute;left:-4px;bottom:-2px;width:88px;height:auto;filter:var(--hiro-shadow);transform-origin:50% 100%;transition:transform .2s ease;pointer-events:none}
 .hchat:hover .hchat__fig,.hchat:focus-visible .hchat__fig{transform:translateY(-3px) rotate(-3deg)}
-.hchat__say{position:absolute;right:0;bottom:calc(100% + 80px);z-index:1;width:max-content;max-width:min(280px,calc(100vw - 32px));padding:var(--s-3) var(--s-4);border-radius:var(--r-panel);background:var(--surface);color:var(--ink);box-shadow:var(--pop);font:500 var(--t-small)/1.4 var(--font-ui);text-align:left;white-space:normal;opacity:0;transform:translateY(6px);transition:opacity .2s ease,transform .2s ease;pointer-events:none}
+.hchat__say{position:absolute;right:0;bottom:calc(100% + 80px);z-index:1;width:max-content;max-width:min(280px,calc(100vw - 32px));padding:var(--s-3) var(--s-4);border-radius:var(--r-panel);background:var(--ink);color:var(--on-dark);box-shadow:var(--pop),0 0 0 1px color-mix(in srgb,var(--signal) 35%,transparent);font:500 var(--t-small)/1.4 var(--font-ui);text-align:left;white-space:normal;opacity:0;transform:translateY(6px);transition:opacity .2s ease,transform .2s ease;pointer-events:none}
 .hchat__say b{font:800 var(--t-body)/1.2 var(--font-display);color:var(--signal);margin-right:4px}
-.hchat__say::after{content:"";position:absolute;right:150px;top:100%;border:8px solid transparent;border-top-color:var(--surface)}
+.hchat__say::after{content:"";position:absolute;right:150px;top:100%;border:8px solid transparent;border-top-color:var(--ink)}
 .hchat:hover .hchat__say,.hchat:focus-visible .hchat__say{opacity:1;transform:none}
 /* короткое «Hey!» над головой: оранжевая обводка, появляется при входе и тает */
 .hchat__hey{position:absolute;left:46px;bottom:calc(100% + 66px);padding:4px 14px 6px;border:2px solid var(--signal);border-radius:var(--r-pill);background:var(--surface);color:var(--signal);font:800 var(--t-card)/1.1 var(--font-display);box-shadow:0 0 0 4px color-mix(in srgb,var(--signal) 18%,transparent),var(--pop);opacity:0;transform:translateY(8px) scale(.9);transition:opacity .6s ease,transform .4s ease;pointer-events:none;white-space:nowrap}
 .hchat__hey::after{content:"";position:absolute;left:18px;top:100%;width:10px;height:10px;background:var(--surface);border-right:2px solid var(--signal);border-bottom:2px solid var(--signal);transform:translateY(-5px) rotate(45deg)}
 .hchat.is-hey .hchat__hey{opacity:1;transform:none;transition:opacity .25s ease,transform .3s cubic-bezier(.3,1.6,.5,1)}
 .hchat:hover .hchat__hey{opacity:0}
+/* крестик «Згорнути» на таблетке */
+.hchat__x{position:absolute;top:-8px;right:-6px;z-index:2;width:24px;height:24px;display:grid;place-items:center;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--ink);box-shadow:var(--pop);cursor:pointer;padding:0}
+.hchat__x .ic{width:12px;height:12px}
+.hchat__x:hover{background:var(--signal-soft)}
+.hchat__x:focus-visible{outline:2px solid var(--signal);outline-offset:2px}
+/* свёрнутый Хиро: мордочка и «Hey!» */
+.hchat-mini{position:relative;display:block;width:52px;height:52px;padding:0;border:0;border-radius:50%;background:var(--ink);cursor:pointer;box-shadow:var(--pop)}
+.hchat-mini img{width:52px;height:52px;border-radius:50%;box-shadow:0 0 0 2px var(--signal),var(--led);transition:transform .15s ease}
+.hchat-mini:hover img{transform:scale(1.06)}
+.hchat-mini:focus-visible{outline:2px solid var(--signal);outline-offset:3px}
+.hchat-mini__hey{position:absolute;right:38px;top:-14px;padding:2px 8px 3px;border:2px solid var(--signal);border-radius:var(--r-pill);background:var(--ink);color:var(--signal);font:800 12px/1.1 var(--font-display);white-space:nowrap}
 @media (prefers-reduced-motion:reduce){.hchat__fig,.hchat__say{transition:none}}
 .hchat:active{transform:translateY(1px)}
 
@@ -1321,7 +1333,7 @@ td:first-child{font:600 var(--t-body)/1.3 var(--font-ui)}
   .app{grid-template-columns:minmax(0,1fr)}
   .bar,.view{padding-left:var(--s-4);padding-right:var(--s-4)}
   .hp__t h2{font-size:var(--t-key)}
-  .hchat{bottom:calc(72px + env(safe-area-inset-bottom,0px))}
+  .hchatw{bottom:calc(72px + env(safe-area-inset-bottom,0px))}
   .hchat__t{display:none}
   .hchat{padding:0 0 0 60px!important;min-height:44px;min-width:64px}
   .hchat__fig{width:62px;left:0}
