@@ -502,7 +502,7 @@ function ownShell(){
   $("frozen").hidden = true; $("fab").hidden = true; document.documentElement.lang = lang;
   let ap = $("apb"); if (!ap) { ap = document.createElement("div"); ap.id = "apb"; ap.className = "apb"; ap.setAttribute("role", "status"); $("view").before(ap); }
   ap.hidden = true; ap.innerHTML = "";
-  if (typeof hiroRail === "function") { const ft = document.querySelector("#rail .rail__foot"); if (ft) ft.insertAdjacentHTML("beforebegin", hiroRail()); hiroChat(); }
+  if (typeof hiroChat === "function") hiroChat(); /* карточка Хиро из меню переехала в правый нижний угол (Дмитрий, 01.12.2026) */
   if (typeof hcMount === "function") hcMount();
 }
 function ownView(){ const p = P(), f = F(); if (CLOUD && (!CL.ready || CL.entering || CL.opening)) return skelCab();

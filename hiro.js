@@ -158,10 +158,16 @@ function hiroRail(){ if (!W.user || !W.co) return "";
   const t = L("Я стежу за рекламою щогодини. Спитай мене, що покращити.","Я слежу за рекламой каждый час. Спроси меня, что улучшить.");
   return `<div class="hrail"><img src="ui/hiro3d/hey.webp" alt="" width="132" height="150"><b>Hey!</b><span>${esc(t)}</span><button type="button" class="btn btn--glass btn--sm" data-act="hiroAsk">${L("Спитати Хіро","Спросить Хиро")}</button></div>`; }
 
-/* плавающая кнопка «Хіро на зв’язку» */
+/* «Хіро на зв’язку» справа внизу (Дмитрий, 01.12.2026: перенести Хиро из меню вправо, органично).
+   Объёмный Хиро стоит на таблетке и машет; над ним облачко «Hey! Я стежу за рекламою…» — при наведении и один раз в день на 7 секунд.
+   Нажатие — чат с Хиро на платформе (chat.js). Карточки Хиро в меню больше нет. */
 function hiroChat(){ let b = $("hchat"); const on = !!(W.user && W.co);
   if (!b) { b = document.createElement("button"); b.type = "button"; b.id = "hchat"; b.className = "hchat"; b.dataset.act = "hiroAsk"; document.body.appendChild(b); }
-  b.hidden = !on; b.innerHTML = `<img src="ui/hiro/watch.webp" alt="" width="40" height="40"><span>${L("Хіро на зв’язку","Хиро на связи")}</span>`; }
+  const say = L("Я стежу за рекламою щогодини. Спитай мене, що покращити.","Я слежу за рекламой каждый час. Спроси меня, что улучшить."), lab = L("Хіро на зв’язку","Хиро на связи");
+  const html = `<span class="hchat__say" role="status"><b>Hey!</b> ${esc(say)}</span><img class="hchat__fig" src="ui/hiro3d/hey.webp" alt="" width="88" height="118"><span class="hchat__t">${lab}</span>`;
+  b.hidden = !on; b.setAttribute("aria-label", lab + ". " + say); if (b.dataset.h !== html) { b.innerHTML = html; b.dataset.h = html; }
+  if (on && !hiroChat.done) { hiroChat.done = 1; let seen = ""; const d = new Date().toISOString().slice(0, 10); try { seen = localStorage.getItem("hchat_say") || ""; } catch (e) {}
+    if (seen !== d) { try { localStorage.setItem("hchat_say", d); } catch (e) {} setTimeout(() => { b.classList.add("is-say"); setTimeout(() => b.classList.remove("is-say"), 7000); }, 1500); } } }
 
 Object.assign(ACT, {
   /* кнопка «Відкрити розбір»: прокрутить к карточке «Дорого у воронці» в ленте */
