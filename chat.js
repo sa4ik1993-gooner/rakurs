@@ -41,7 +41,7 @@ function hcAnswer(k){
     return rows.slice(0, 6).map(({x, y}) => { const t = typeof plTitle === "function" ? plTitle(y.op, y, y.level) || x.title : x.title, hm = typeof plPrepHm === "function" ? plPrepHm(y) : "01:00";
       const st = x.status === "scheduled" ? (y.prep && y.prep.nid ? L("готово, старт о ","готово, старт в ") + hm : L("зроблю вночі","сделаю ночью")) : x.status === "done" ? L("запущено","запущено") : x.status === "fail" ? L("не вийшло: ","не получилось: ") + String(x.result || "").slice(0, 80) : x.status === "new" ? L("чекає «Так»","ждет «Да»") : x.status;
       return "• " + t + (y.name ? " — " + y.name : "") + ": " + st; }).join("\n"); }
-  if (k === "recos") { const r = []; ps.forEach(p => (hcLog(p) || []).filter(x => x.kind === "reco" && x.status === "new").forEach(x => r.push(x.title + ((x.payload || {}).name ? " — " + x.payload.name : ""))));
+  if (k === "recos") { const r = []; ps.forEach(p => (hcLog(p) || []).filter(x => x.kind === "reco" && x.status === "new" && !(typeof plStaleJ === "function" && plStaleJ(p, x))).forEach(x => r.push(x.title + ((x.payload || {}).name ? " — " + x.payload.name : ""))));
     return r.length ? L("Чекають твого «Так»: ","Ждут твоего «Да»: ") + r.slice(0, 5).join("; ") + "." : L("Нових пропозицій зараз немає — я перевіряю рекламу щогодини.","Новых предложений сейчас нет — я проверяю рекламу каждый час."); }
   if (k === "grow") return L("Напиши задачу внизу «Сьогодні», напр. «підняти бюджет до 200 $ на день» — я складу план.","Напиши задачу внизу «Сегодня», напр. «поднять бюджет до 200 $ в день» — я составлю план.");
   return "";

@@ -136,7 +136,7 @@ function pathsPanel(){
 /* строка состояния под заголовком «Сегодня»: цветные точки и счётчики */
 function todayLine(){ const a = [], d = (lv, t) => `<span class="stp stp--${lv}">${t}</span>`;
   /* гипотезы и предложения Хиро тоже решения (Дмитрий, 25.11: «рішень немає», а сверху «Дорого») */
-  const nh = typeof plHypCount === "function" ? pfProjs().filter(p => p.meta && p.meta.conn && PL.st[p.id]).reduce((n, p) => n + plHypCount(p, "") + (PL.st[p.id].log || []).filter(x => x.kind === "reco" && x.status === "new" && (typeof tfLog !== "function" || tfLog(p, x))).length + (typeof tsScaleOf === "function" ? tsScaleOf(p).length : 0), 0) : 0; /* A3/A6: «Можна масштабувати» теперь в ленте — в том же счётчике, что вкладка «Пропозиції» */
+  const nh = typeof plHypCount === "function" ? pfProjs().filter(p => p.meta && p.meta.conn && PL.st[p.id]).reduce((n, p) => n + plHypCount(p, "") + (PL.st[p.id].log || []).filter(x => x.kind === "reco" && x.status === "new" && !(typeof plStaleJ === "function" && plStaleJ(p, x)) && (typeof tfLog !== "function" || tfLog(p, x))).length + (typeof tsScaleOf === "function" ? tsScaleOf(p).length : 0), 0) : 0; /* A3/A6: «Можна масштабувати» теперь в ленте — в том же счётчике, что вкладка «Пропозиції» */
   if (nh) a.push(d("warn", plural(nh, L("пропозиція","предложение"), L("пропозиції","предложения"), L("пропозицій","предложений")) + L(" від Хіро"," от Хиро")));
   /* B1 (QA 25.11): «на сьогодні» — только при периоде «Сьогодні»; за 7/30 днів решение по всему периоду */
   /* C6 (QA 26.11): пока лента Хиро не загрузилась, «Рішень немає» не пишем — через секунду там появлялась «1 пропозиція» */

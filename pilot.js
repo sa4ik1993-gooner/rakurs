@@ -35,7 +35,7 @@ function plStaleJ(p, x){ const y = x.payload || {}; if (x.kind !== "reco" || x.s
   const o = plObj(p, x), st = plStat(p, x, o), T = Number(((PL.st[p.id] || {}).settings || {}).target_cpl) || 0; if (!st || !T || !st.s) return null;
   const cid = o.lv === "campaign" ? String(y.id || y.cid || "") : o.lv === "adset" ? (((PLM[p.id] || {}).set || {})[String(y.id || "")] || {}).cid : st.cid;
   const ld = typeof prLday === "function" && typeof prWin === "function" && cid ? prLday(prWin(cid)) : null, J = judgeCpl({spend:st.s, leads:st.l, target:T, ld});
-  return J.verdict === "bad" ? {J, st, T} : null; }
+  return J.verdict === "bad" ? {J, st, T, ready:!!(cid && typeof prWin === "function" && prWin(cid))} : null; }
 function plStaleTxt(S, m){ return L("Порада застаріла: за 3 повні дні лід ","Совет устарел: за 3 полных дня лид ") + (S.st.l ? m(S.st.s / S.st.l) : L("без лідів","без лидов")) + L(" при нормі "," при норме ") + m(S.J.Teff)
   + L(", шанс розкиду ",", шанс разброса ") + Math.max(1, Math.round(S.J.q * 100)) + L("% — це вже не випадковість. Тримати не варто: натисни «Що робити зараз».","% — это уже не случайность. Держать не стоит: нажми «Что делать сейчас».")}
 const plTime = at => new Date(at).toLocaleString(lang === "uk" ? "uk-UA" : "ru-RU", {timeZone:"Europe/Kyiv", day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit"}).replace(",", "");
@@ -779,7 +779,7 @@ function plPanel(p){ if (!CLOUD) return "";
   const st = dirty ? `<span class="st st--pause">${L("Зміни не збережено","Изменения не сохранены")}</span>` : on ? `<span class="st st--on">${L("Працює, перевіряю щогодини","Работает, проверяю каждый час")}</span>` : `<span class="st st--pause">${L("На паузі","На паузе")}</span>`;
   /* лента — 4 вкладки (пакет B, 25.11.2026): Пропозиції · У графіку · Зроблено · Архів. В «Архів» — відкладене, відхилене, застаріле, сигнали й звіти;
      внутри — фильтр. Старые значения PL.tab («later», «no», «old», «rep») открывают «Архів» с этим фильтром. */
-  const log = (r.log || []).filter(x => typeof tfLog !== "function" || W.ctab !== "today" || P() || tfLog(p, x)), tabOf = x => x.kind === "report" || x.kind === "alert" ? "rep" : x.status === "new" ? "new" : x.status === "scheduled" || x.status === "yes" ? "plan" : x.status === "done" || x.status === "fail" ? "done" : x.status === "outdated" || x.status === "expired" ? "old" : "no";
+  const log = (r.log || []).filter(x => typeof tfLog !== "function" || W.ctab !== "today" || P() || tfLog(p, x)), tabOf = x => x.kind === "report" || x.kind === "alert" ? "rep" : x.status === "new" && plStaleJ(p, x) ? "old" /* C21: устаревший «тримати» — сразу в «Архів → Застаріло», без сервера */ : x.status === "new" ? "new" : x.status === "scheduled" || x.status === "yes" ? "plan" : x.status === "done" || x.status === "fail" ? "done" : x.status === "outdated" || x.status === "expired" ? "old" : "no";
   const TABS = [["new", L("Пропозиції","Предложения")], ["plan", L("У графіку","В графике")], ["done", L("Зроблено","Сделано")], ["arc", L("Архів","Архив")]];
   const ARC = [["all", L("Усе","Все")], ["later", L("Пізніше","Позже")], ["no", L("Відхилено","Отклонено")], ["old", L("Застаріло","Устарело")], ["rep", L("Сигнали і звіти","Сигналы и отчеты")]];
   const cnt = {}; log.forEach(x => { const t = tabOf(x); cnt[t] = (cnt[t] || 0) + 1; });
