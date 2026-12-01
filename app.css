@@ -1295,9 +1295,9 @@ td:first-child{font:600 var(--t-body)/1.3 var(--font-ui)}
 /* объёмный Хиро стоит на таблетке: ноги у нижнего края, голова над ней */
 .hchat__fig{position:absolute;left:-4px;bottom:-2px;width:88px;height:auto;filter:var(--hiro-shadow);transform-origin:50% 100%;transition:transform .2s ease;pointer-events:none}
 .hchat:hover .hchat__fig,.hchat:focus-visible .hchat__fig{transform:translateY(-3px) rotate(-3deg)}
-.hchat__say{position:absolute;right:0;bottom:calc(100% + 14px);width:max-content;max-width:min(280px,calc(100vw - 32px));padding:var(--s-3) var(--s-4);border-radius:var(--r-panel);background:var(--surface);color:var(--ink);box-shadow:var(--pop);font:500 var(--t-small)/1.4 var(--font-ui);text-align:left;white-space:normal;opacity:0;transform:translateY(6px);transition:opacity .2s ease,transform .2s ease;pointer-events:none}
+.hchat__say{position:absolute;right:0;bottom:calc(100% + 80px);z-index:1;width:max-content;max-width:min(280px,calc(100vw - 32px));padding:var(--s-3) var(--s-4);border-radius:var(--r-panel);background:var(--surface);color:var(--ink);box-shadow:var(--pop);font:500 var(--t-small)/1.4 var(--font-ui);text-align:left;white-space:normal;opacity:0;transform:translateY(6px);transition:opacity .2s ease,transform .2s ease;pointer-events:none}
 .hchat__say b{font:800 var(--t-body)/1.2 var(--font-display);color:var(--signal);margin-right:4px}
-.hchat__say::after{content:"";position:absolute;right:36px;top:100%;border:8px solid transparent;border-top-color:var(--surface)}
+.hchat__say::after{content:"";position:absolute;right:150px;top:100%;border:8px solid transparent;border-top-color:var(--surface)}
 .hchat:hover .hchat__say,.hchat:focus-visible .hchat__say,.hchat.is-say .hchat__say{opacity:1;transform:none}
 @media (prefers-reduced-motion:reduce){.hchat__fig,.hchat__say{transition:none}}
 .hchat:active{transform:translateY(1px)}
@@ -1320,6 +1320,7 @@ td:first-child{font:600 var(--t-body)/1.3 var(--font-ui)}
   .hchat__t{display:none}
   .hchat{padding:0 0 0 60px!important;min-height:44px;min-width:64px}
   .hchat__fig{width:62px;left:0}
+  .hchat__say{bottom:calc(100% + 46px)} .hchat__say::after{right:22px}
 }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}.mt button.nd:hover{transform:none}}
 /* карта v2: узлы шире, колонки выровнены по верху, связи на уровне первой строки узла */
