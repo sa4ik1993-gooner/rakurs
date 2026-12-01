@@ -220,14 +220,15 @@ function tsDupSt(p, x){ if (!x.sched) return null; const st = typeof PL !== "und
 /* старые планы: шаг «Перевірка: 3 дні дубля» показываем как ежечасное наблюдение (Дмитрий, 24.11.2026) */
 /* C15 (Дмитрий, 01.12.2026): в задаче Хиро не раздаёт поручения. Каждый шаг — кто делает: «Хіро» (делает сам), «Хіро · твоє «Так»» (предлагает, делает после «Так»), «Команда» (живые люди: ролики, лендинг). Текст — от первого лица Хиро. */
 function tsWho(x){ const s = x.t || ""; if (x.who) return x.who;
-  if (x.act || x.dup || /^(Вимкни|Выключи|Перенеси|Підніми|Подними|Пропоную|Предлагаю|Дубль|Нова група|Новая группа)/.test(s)) return "yes";
+  if (x.check || /^(Перевір|Перевіряю|Проверь|Проверяю|Перевірка|Проверка|Чекаємо|Ждем|Стежу|Слежу|Щогодини|Каждый час)/.test(s)) return "hiro"; /* act:"launch" у проверки креативов — лишь ссылка на экран, не действие с «Так» */
+  if (x.act || x.dup || /^(Вимкни|Выключи|Увімкни|Включи|Перенеси|Підніми|Подними|Пропоную|Предлагаю|Дубль|Нова група|Новая группа)/.test(s)) return "yes";
   if (/^(Команда|Зняти ролик|Снять ролик)/.test(s)) return "team"; return "hiro"; }
 const TS_WHO = () => ({hiro:L("Хіро","Хиро"), yes:L("Хіро · твоє «Так»","Хиро · твое «Да»"), team:L("Команда","Команда")});
 function tsVoice(s){ return s
   .replace(/^Вимкни( те, що тягне ціну вгору)?: (.*)$/, (m, a, r) => "Пропоную вимкнути" + (a ? " те, що тягне ціну вгору" : "") + ": " + r + " Вимкну одразу після «Так».")
   .replace(/^Выключи( то, что тянет цену вверх)?: (.*)$/, (m, a, r) => "Предлагаю выключить" + (a ? " то, что тянет цену вверх" : "") + ": " + r + " Выключу сразу после «Да».")
   .replace(/^Перенеси їхній бюджет/, "Пропоную перенести їхній бюджет").replace(/^Перенеси их бюджет/, "Предлагаю перенести их бюджет")
-  .replace(/^Підніми бюджет: /, "Пропоную підняти бюджет: ").replace(/^Подними бюджет: /, "Предлагаю поднять бюджет: ")
+  .replace(/^Увімкни кампанію /, "Пропоную увімкнути кампанію ").replace(/^Включи кампанию /, "Предлагаю включить кампанию ").replace(/^Підніми бюджет: /, "Пропоную підняти бюджет: ").replace(/^Подними бюджет: /, "Предлагаю поднять бюджет: ")
   .replace(/^Перевір вигорання креативів.*$/, "Перевіряю вигорання креативів. Вигорілі запропоную вимкнути, а для команди складу бриф на нові ролики.")
   .replace(/^Проверь выгорание креативов.*$/, "Проверяю выгорание креативов. Выгоревшие предложу выключить, а для команды составлю бриф на новые ролики.")
   .replace(/^Перевірка: (.*)$/, (m, r) => "Перевіряю: " + r.replace(/\.$/, "") + ". Результат напишу тут і в Telegram.")
@@ -334,7 +335,7 @@ function tsItems(ps){ const today = prToday(), out = [], tf = t => typeof tfTask
       t.steps.forEach((x, i) => { const d = sh ? tsDay(x.d, sh) : x.d, ds = x.act === "dupnight" ? tsDupSt(p, x) : null, gt = t.status === "run" && x === nx ? tsGate(t) : null;
         const k = x.done ? (ds && ds.k === "good" && /Створено|Создано/.test(ds.t) ? "ready" : ds && ds.fail ? "fail" : x.check ? "done" : x.sched ? "live" : "done")
           : ds && ds.k === "good" ? "ready" : ds && ds.fail ? "fail" : gt && (gt.st === "wait" || gt.st === "back") ? "wait" : "plan";
-        out.push({d, k, p, t, x, i, title:t.text, sub:TS_WHO()[tsWho(x)] + " · " + L("крок ","шаг ") + (i + 1) + "/" + t.steps.length + " · " + (ds ? ds.t : gt && gt.st !== "go" ? gt.why : tsStepText(t, x))}); }); });
+        out.push({d, k, p, t, x, i, title:t.text, sub:TS_WHO()[tsWho(x)] + " · " + L("крок ","шаг ") + (i + 1) + "/" + t.steps.length + " · " + (ds ? ds.t : gt && gt.st !== "go" && gt.st !== "wait" ? gt.why : tsStepText(t, x))}); }); });
     (((typeof PL !== "undefined" && PL.st[p.id]) || {}).log || []).filter(x => x.kind === "reco" && x.status === "scheduled" && x.exec_on && (typeof tfLog !== "function" || tfLog(p, x))).forEach(x => {
       const y = x.payload || {}, rd = !!(y.prep && y.prep.nid), hm = typeof plPrepHm === "function" ? plPrepHm(y) : "01:00";
       out.push({d:x.exec_on, k:rd ? "ready" : "plan", p, row:x, title:typeof plTitle === "function" ? plTitle(y.op, y, y.level) || x.title : x.title, sub:(rd ? L("старт о ","старт в ") + hm : L("Хіро зробить уночі","Хиро сделает ночью")) + (y.name ? " · " + String(y.name).slice(0, 40) : "")}); }); });
