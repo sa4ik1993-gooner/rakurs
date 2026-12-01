@@ -87,12 +87,22 @@ const prCap = (f, p) => { const c = fT(f, p).cap; return c > 0 && isFinite(c) ? 
 function poissonCdf(k, lam){ if (k < 0) return 0; if (lam <= 0) return 1; let t = -lam, sum = Math.exp(t); for (let i = 1; i <= k; i++){ t += Math.log(lam / i); sum += Math.exp(t); } return Math.min(1, sum); }
 function poissonUpper(k, p){ let lo = 0, hi = k + 60 + 10 * Math.sqrt(k + 1); for (let i = 0; i < 80; i++){ const m = (lo + hi) / 2; if (poissonCdf(k, m) > p) lo = m; else hi = m; } return (lo + hi) / 2; }
 const HJ = {lag:0.85, bad:0.95, early:0.99, lf:d => !d || d < 1 ? 1 : d <= 3 ? 1.3 : d <= 7 ? 1.15 : 1};
-function judgeCpl(o){ const k = Math.max(0, Math.floor(o.leads || 0)), Lf = HJ.lf(o.ld), Teff = o.target * Lf, c = o.lag || 1, Seff = o.spend * c;
+function judgeCpl(o){ const k = Math.max(0, Math.floor(o.leads || 0)), Lf = o.lf || HJ.lf(o.ld), Teff = o.target * Lf, c = o.lag || 1, Seff = o.spend * c;
   const q = poissonCdf(k, Seff / Teff), confBad = 1 - q, need = o.hour != null && o.hour < 10 ? HJ.early : HJ.bad;
   const extra = Math.max(1, Math.floor(poissonUpper(k, 0.2) / c) - k), cplIf = o.spend / (k + extra), stopAt = Math.max(o.spend, poissonUpper(k, 1 - need) * Teff / c);
   const verdict = confBad >= need ? "bad" : k >= 1 && Seff / k <= Teff ? "ok" : "wait";
   return {verdict, q, confBad, Teff, Lf, k, cpl:k ? o.spend / k : 0, extra, cplIf, stopAt, early:o.spend < Teff && !k}; }
 /* окно кампании: день обучения (от первого дня с расходом, если он есть в загруженной истории) и расход/лиды за 3 дня с сегодня */
+/* C20. Привычки акаунта в решениях (plHabits, pilot.js).
+   hbLf — норма в обучении: если в истории новые группы дороже стандартной поправки, берём историю (до ×1,6 / ×1,4); ниже стандарта не опускаем
+   (выжившие группы смещают историю в «дёшево»). hbHold — держать, а не выключать, когда «плохо» доказано только за 2 дня: после таких
+   дней цена чаще возвращалась (≥ 50%), а скачок к прошлой цене группы не больше, чем бывает в 8 днях из 10 (окно 2 дня спокойнее дневного скачка — берём 80%, не 90%).
+   Только группы: у объявлений разброс больше, привычка группы к ним не подходит. Плохо за 4 дня — не держим. */
+function hbLf(p, d){ const b = HJ.lf(d), H = typeof plHabits === "function" ? plHabits(p) : null; if (!H || !H.lrOk || !d || d > 7) return b;
+  return Math.max(b, d <= 3 ? Math.min(1.6, H.d13) : Math.min(1.4, H.d47)); }
+function hbHold(p, u){ const H = typeof plHabits === "function" ? plHabits(p) : null; if (!H || !H.swOk || !H.badOk || H.half < 0.5 || !u.Y2.l) return null;
+  const b = {s:u.w7.s - u.y.s, l:u.w7.l - u.y.l}; if (b.l < 5 || b.s <= 0) return null; const was = b.s / b.l, r = u.Y2.s / u.Y2.l / was;
+  return r <= H.sw80 ? {H, r, was} : null; }
 const PW = {};
 const prWin = id => PW[id] || null;
 const prLday = w => { if (!w || !w.first || !w.start || w.first <= w.start) return null; const d = Math.round((Date.parse(prToday()) - Date.parse(w.first)) / 864e5) + 1; return d >= 1 && d <= 7 ? d : null; };
@@ -359,12 +369,13 @@ function tdDayPlan(ps, att){ TDPL.steps = []; TDPL.after = 0; if (PR.mode !== "t
     const rows = x.cur.filter(o => (o.prov || "meta") === "meta" && o.spend > 0 && tfRow(p, o)).map(o => { const f = (p.funnels || []).find(z => z.id === fxFunnel(p, o)); return {o, f, cap:f ? prT(f, p) : 0}; }).filter(r => r.cap > 0);
     const S = rows.reduce((n, r) => n + r.o.spend, 0), K = rows.reduce((n, r) => n + r.o.leads, 0), E = rows.reduce((n, r) => n + r.o.spend * lag / r.cap, 0); if (!E || S < 3 * rows[0].cap) return;
     const Tm = S * lag / E, cplD = K ? S / K : 0; if (poissonCdf(K, E) >= 0.2 || (K && cplD < 1.15 * Tm)) return; /* день в норме или шум — плана нет */
-    const unit = (r, k, nm) => { const Sm = z => plSumR((z || []).filter(k)), t = Sm(A.t0), y = Sm(A.y1), w7 = Sm(A.w7), Y2 = add(t, y), W8 = add(t, w7);
+    const unit = (r, k, nm, grp) => { const Sm = z => plSumR((z || []).filter(k)), t = Sm(A.t0), y = Sm(A.y1), w7 = Sm(A.w7), Y2 = add(t, y), W8 = add(t, w7), W4 = add(t, Sm(A.d3));
       const age = Math.max(0, ...(A.all || []).filter(k).map(q => +q.days || 0)) + 1, learn = age <= 7 && W8.l < 50;
-      const J2 = judgeCpl({spend:Y2.s, leads:Y2.l, target:r.cap, ld:learn ? age : null, hour, lag:Y2.s > 0 ? (Y2.s - t.s * (1 - lag)) / Y2.s : 1});
-      return {r, nm, t, y, Y2, W8, J2, learn, ex:Y2.s - Y2.l * r.cap, bad:Y2.s >= 2 * r.cap && J2.confBad >= 0.8 && (!Y2.l || Y2.s / Y2.l >= 1.5 * J2.Teff)}; };
+      const lf = learn ? hbLf(p, age) : 1, lg = z => z.s > 0 ? (z.s - t.s * (1 - lag)) / z.s : 1, J2 = judgeCpl({spend:Y2.s, leads:Y2.l, target:r.cap, ld:learn ? age : null, lf, hour, lag:lg(Y2)});
+      const J4 = judgeCpl({spend:W4.s, leads:W4.l, target:r.cap, ld:learn ? age : null, lf, hour, lag:lg(W4)}), hold = grp && J4.verdict !== "bad" && !!hbHold(p, {w7, y, Y2}); /* C20: за 4 дня плохо — держать нельзя */
+      return {r, nm, t, y, Y2, W8, J2, learn, ex:Y2.s - Y2.l * r.cap, bad:Y2.s >= 2 * r.cap && J2.confBad >= 0.8 && (!Y2.l || Y2.s / Y2.l >= 1.5 * J2.Teff) && !hold}; };
     const sets = []; rows.forEach(r => { if (att.some(a => a.p === p && a.o.id === r.o.id && !a.tk)) return; /* кампанию уже решает судья */
-      [...new Set(A.t0.filter(q => q.campaign_id === r.o.id && +q.spend > 0).map(q => q.adset_id))].forEach(sid => sets.push(Object.assign(unit(r, q => q.adset_id === sid, (A.t0.find(q => q.adset_id === sid) || {}).adset_name || sid), {sid}))); });
+      [...new Set(A.t0.filter(q => q.campaign_id === r.o.id && +q.spend > 0).map(q => q.adset_id))].forEach(sid => sets.push(Object.assign(unit(r, q => q.adset_id === sid, (A.t0.find(q => q.adset_id === sid) || {}).adset_name || sid, true), {sid}))); });
     if (!sets.length) return; const taken = tk => att.some(a => a.tk === tk && a.j.lv === "crit"), cut = [];
     sets.forEach(u => { if (u.bad && sets.length > 1) { if (!taken(u.sid + "|set")) cut.push(Object.assign(u, {lv:"set"})); return; }
       const aids = [...new Set(A.t0.filter(q => q.adset_id === u.sid && +q.spend > 0).map(q => q.ad_id))]; if (aids.length < 2) return;
@@ -412,10 +423,12 @@ function tdDeep(ps, att){ if (PR.mode !== "t" || typeof PLA === "undefined" || t
     const cur = prCur(p), m = n => prM(n, cur);
     x.cur.filter(o => (o.prov || "meta") === "meta" && o.spend > 0 && tfRow(p, o) && !att.some(a => a.p === p && a.o.id === o.id)).forEach(o => {
       const f = (p.funnels || []).find(z => z.id === fxFunnel(p, o)), cap = f ? prT(f, p) : 0; if (!cap) return;
-      const unit = (k, nm) => { const S = rows => plSumR((rows || []).filter(k)), t = S(A.t0), y = S(A.y1), d3 = S(A.d3), w7 = S(A.w7), W = add(t, d3), Y2 = add(t, y);
+      const unit = (k, nm, grp) => { const S = rows => plSumR((rows || []).filter(k)), t = S(A.t0), y = S(A.y1), d3 = S(A.d3), w7 = S(A.w7), W = add(t, d3), Y2 = add(t, y);
         const age = Math.max(0, ...(A.all || []).filter(k).map(r => +r.days || 0)) + 1, learn = age <= 7 && w7.l + t.l < 50, lagOf = z => z.s > 0 ? (z.s - t.s * (1 - HJ.lag)) / z.s : 1;
-        const J = judgeCpl({spend:W.s, leads:W.l, target:cap, ld:learn ? age : null, hour, lag:lagOf(W)}), J2 = judgeCpl({spend:Y2.s, leads:Y2.l, target:cap, ld:learn ? age : null, hour, lag:lagOf(Y2)});
-        return {nm, t, y, d3, w7, W, Y2, age, learn, J, J2, stop:J.verdict === "bad" || (J2.confBad >= 0.99 && Y2.s >= 3 * J2.Teff)}; };
+        const lf = learn ? hbLf(p, age) : 1, J = judgeCpl({spend:W.s, leads:W.l, target:cap, ld:learn ? age : null, lf, hour, lag:lagOf(W)}), J2 = judgeCpl({spend:Y2.s, leads:Y2.l, target:cap, ld:learn ? age : null, lf, hour, lag:lagOf(Y2)});
+        const u = {nm, t, y, d3, w7, W, Y2, age, learn, J, J2, stop:J.verdict === "bad" || (J2.confBad >= 0.99 && Y2.s >= 3 * J2.Teff)};
+        if (grp && u.stop && J.verdict !== "bad") { u.hh = hbHold(p, u); if (u.hh) u.stop = false; } /* C20: плохо только 2 дня, а для акаунта это обычный скачок */
+        return u; };
       const cp = (l, s) => l ? m(s / l) : m(s) + L(" без лідів"," без лидов");
       /* чем юнит хуже соседей: самое большое отставание из показа, CTR и «клик→лид» (от 25%) */
       const gap = (u, sib) => { const a = plFun(u.W), b = plFun(sib); if (!sib.s || !a.cpm) return "";
@@ -423,19 +436,20 @@ function tdDeep(ps, att){ if (PR.mode !== "t" || typeof PLA === "undefined" || t
           [b.cr ? (a.cr ? b.cr / a.cr : 9) : 0, L("з кліку в лід ","из клика в лид ") + prPct(a.cr) + L(" проти "," против ") + prPct(b.cr)]].sort((q, w) => w[0] - q[0])[0];
         return g[0] >= 1.25 ? g[1] : ""; };
       const nd = u => plural(u.age, L("день","день"), L("дні","дня"), L("днів","дней")), was = u => { const b = {s:u.w7.s - u.y.s, l:u.w7.l - u.y.l}; return b.l >= 5 && b.s > 0 ? L(", раніше (",", раньше (") + prDM(prShift(d0, -7)) + "–" + prDM(prShift(d0, -2)) + L(") лід був ",") лид был ") + m(b.s / b.l) : ""; };
-      const days = u => u.learn ? L(" Працює "," Работает ") + nd(u) + was(u) + L(". Навчання ще йде — норму на нього вже підняв до ",". Обучение еще идет — норму на него уже поднял до ") + m(u.J.Teff) + L(", але ціна все одно вища.",", но цена все равно выше.") : L(" Працює "," Работает ") + nd(u) + was(u) + L(" — статус «Навчання» в Meta цього не пояснює."," — статус «Обучение» в Meta этого не объясняет.");
+      const days = u => u.learn && u.J.Lf > 1 ? L(" Працює "," Работает ") + nd(u) + was(u) + L(". Навчання ще йде — норму на нього вже підняв до ",". Обучение еще идет — норму на него уже поднял до ") + m(u.J.Teff) + L(", але ціна все одно вища.",", но цена все равно выше.") : L(" Працює "," Работает ") + nd(u) + was(u) + L(" — статус «Навчання» в Meta цього не пояснює."," — статус «Обучение» в Meta этого не объясняет.");
       const hist = u => L("Сьогодні ","Сегодня ") + cp(u.t.l, u.t.s) + (u.y.s ? L(", учора ",", вчера ") + cp(u.y.l, u.y.s) : "") + "," + wl + " " + cp(u.W.l, u.W.s) + L(" при цілі "," при цели ") + m(cap) + ".";
       const push = (lv, t, name, h, key) => out.push({p, f, c:"meta", o:Object.assign({}, o, {name}), j:{lv, t}, h, tk:key});
       const sids = [...new Set(A.t0.filter(r => r.campaign_id === o.id && +r.spend > 0).map(r => r.adset_id))];
-      const sets = sids.map(sid => Object.assign(unit(r => r.adset_id === sid, (A.t0.find(r => r.adset_id === sid) || {}).adset_name || sid), {sid}));
+      const sets = sids.map(sid => Object.assign(unit(r => r.adset_id === sid, (A.t0.find(r => r.adset_id === sid) || {}).adset_name || sid, true), {sid}));
       sets.forEach(u => { const key = "td:" + u.sid + ":" + d0 + ":", sibs = sets.filter(z => z !== u), sib = sibs.reduce((a, z) => add(a, z.W), {s:0, i:0, c:0, l:0}), g = sibs.length ? gap(u, sib) : "";
         const best = sibs.filter(z => z.W.l >= 5 && z.W.s / z.W.l <= u.J.Teff).sort((a, b) => a.W.s / a.W.l - b.W.s / b.W.l)[0];
         if (u.stop && sets.length > 1) return push("crit", L("Група дорожча за ціль","Группа дороже цели"), u.nm + " · " + o.name, {key:key + "ps", title:L("Вимкнути групу «","Выключить группу «") + u.nm + "»",
           why:hist(u) + L(" Шанс, що це розкид, "," Шанс, что это разброс, ") + Math.max(1, Math.round(Math.min(u.J.q, u.J2.q) * 100)) + "%." + days(u) + (g ? L(" Проти інших груп кампанії "," Против других групп кампании ") + g + "." : "") + (best ? L(" Група «"," Группа «") + best.nm + L("» дає лід за ","» дает лид по ") + m(best.W.s / best.W.l) + L(" — гроші краще працюють там."," — деньги лучше работают там.") : ""),
           payload:{op:"pause_set", id:u.sid, cid:o.id, name:u.nm, cname:o.name, facts:[[L("Сьогодні","Сегодня"), cp(u.t.l, u.t.s), true], [L("4 дні","4 дня"), cp(u.W.l, u.W.s), true], [L("Ціль","Цель"), m(cap), false]], gain:best ? L("Залишиться група з лідом за ","Останется группа с лидом по ") + m(best.W.s / best.W.l) : L("Зупинить витрати дорожче за ціль","Остановит расход дороже цели")}}, u.sid + "|set");
         const tc = u.t.l ? u.t.s / u.t.l : 0, dear = u.t.l ? tc >= 1.5 * u.J.Teff : u.t.s >= 2 * u.J.Teff;
-        if (!u.stop && dear && sets.length > 1) return push("warn", u.learn ? L("Група в навчанні","Группа в обучении") : L("Група дорожча сьогодні","Группа дороже сегодня"), u.nm + " · " + o.name, {key:key + "w", title:u.learn ? L("Тримати до кінця навчання","Держать до конца обучения") : L("Тримати до завтра","Держать до завтра"),
-          why:hist(u) + days(u) + L(" Поки що це може бути розкид (шанс "," Пока это может быть разброс (шанс ") + Math.round(u.J.q * 100) + L("%). Якщо завтра лід знову буде дорожчий за ","%). Если завтра лид снова будет дороже ") + m(1.5 * u.J.Teff) + L(" — запропоную вимкнути."," — предложу выключить.") + (g ? L(" Слабке місце: "," Слабое место: ") + g + "." : ""),
+        const hh = u.hh ? L(" Але для цього акаунта це звичний скачок: лід за 2 дні "," Но для этого аккаунта это обычный скачок: лид за 2 дня ") + plX(u.hh.r) + L(" до попередньої ціни групи "," к прежней цене группы ") + m(u.hh.was) + L(", а за 4 дні проблему не доведено.",", а за 4 дня проблема не доказана.") : "", hl = typeof plHabitLine === "function" ? plHabitLine(plHabits(p)) : "";
+        if (!u.stop && (dear || u.hh) && sets.length > 1) return push("warn", u.learn ? L("Група в навчанні","Группа в обучении") : L("Група дорожча сьогодні","Группа дороже сегодня"), u.nm + " · " + o.name, {key:key + "w", title:u.learn ? L("Тримати до кінця навчання","Держать до конца обучения") : L("Тримати до завтра","Держать до завтра"),
+          why:hist(u) + days(u) + hh + L(" Поки що це може бути розкид (шанс "," Пока это может быть разброс (шанс ") + Math.round(u.J.q * 100) + L("%). Якщо завтра лід знову буде дорожчий за ","%). Если завтра лид снова будет дороже ") + m(1.5 * u.J.Teff) + L(" — запропоную вимкнути."," — предложу выключить.") + (g ? L(" Слабке місце: "," Слабое место: ") + g + "." : "") + (hl ? " " + hl : ""),
           payload:{op:"watch", level:"adset", id:u.sid, cid:o.id, name:u.nm, cname:o.name}}, u.sid + "|set");
         if (u.stop) return; /* одна группа в кампании и она плохая — это уже решает судья кампании */
         /* объявления внутри группы: плохое само по себе, а без него группа в норме */
