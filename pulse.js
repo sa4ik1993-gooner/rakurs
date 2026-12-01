@@ -377,7 +377,8 @@ function tdDayPlan(ps, att){ TDPL.steps = []; TDPL.after = 0; if (PR.mode !== "t
     const sets = []; rows.forEach(r => { if (att.some(a => a.p === p && a.o.id === r.o.id && !a.tk)) return; /* кампанию уже решает судья */
       [...new Set(A.t0.filter(q => q.campaign_id === r.o.id && +q.spend > 0).map(q => q.adset_id))].forEach(sid => sets.push(Object.assign(unit(r, q => q.adset_id === sid, (A.t0.find(q => q.adset_id === sid) || {}).adset_name || sid, true), {sid}))); });
     if (!sets.length) return; const taken = tk => att.some(a => a.tk === tk && a.j.lv === "crit"), cut = [];
-    sets.forEach(u => { if (u.bad && sets.length > 1) { if (!taken(u.sid + "|set")) cut.push(Object.assign(u, {lv:"set"})); return; }
+    sets.forEach(u => { if (typeof plNe === "function" && plNe(p, u.sid)) return; /* C22 */
+      if (u.bad && sets.length > 1) { if (!taken(u.sid + "|set")) cut.push(Object.assign(u, {lv:"set"})); return; }
       const aids = [...new Set(A.t0.filter(q => q.adset_id === u.sid && +q.spend > 0).map(q => q.ad_id))]; if (aids.length < 2) return;
       const ads = aids.map(id => Object.assign(unit(u.r, q => q.ad_id === id && q.adset_id === u.sid, (A.t0.find(q => q.ad_id === id) || {}).ad_name || id), {id, sid:u.sid, set:u.nm, lv:"ad"}));
       const b = ads.filter(a => a.bad).sort((a, c) => c.ex - a.ex)[0]; if (b && ads.some(a => !a.bad) && !taken(u.sid + "|" + b.id + "|ad")) cut.push(b); });
@@ -441,7 +442,8 @@ function tdDeep(ps, att){ if (PR.mode !== "t" || typeof PLA === "undefined" || t
       const push = (lv, t, name, h, key) => out.push({p, f, c:"meta", o:Object.assign({}, o, {name}), j:{lv, t}, h, tk:key});
       const sids = [...new Set(A.t0.filter(r => r.campaign_id === o.id && +r.spend > 0).map(r => r.adset_id))];
       const sets = sids.map(sid => Object.assign(unit(r => r.adset_id === sid, (A.t0.find(r => r.adset_id === sid) || {}).adset_name || sid, true), {sid}));
-      sets.forEach(u => { const key = "td:" + u.sid + ":" + d0 + ":", sibs = sets.filter(z => z !== u), sib = sibs.reduce((a, z) => add(a, z.W), {s:0, i:0, c:0, l:0}), g = sibs.length ? gap(u, sib) : "";
+      sets.forEach(u => { if (typeof plNe === "function" && plNe(p, u.sid)) return; /* C22: группу держим до конца обучения — ни её, ни её объявления не трогаем */
+        const key = "td:" + u.sid + ":" + d0 + ":", sibs = sets.filter(z => z !== u), sib = sibs.reduce((a, z) => add(a, z.W), {s:0, i:0, c:0, l:0}), g = sibs.length ? gap(u, sib) : "";
         const best = sibs.filter(z => z.W.l >= 5 && z.W.s / z.W.l <= u.J.Teff).sort((a, b) => a.W.s / a.W.l - b.W.s / b.W.l)[0];
         if (u.stop && sets.length > 1) return push("crit", L("Група дорожча за ціль","Группа дороже цели"), u.nm + " · " + o.name, {key:key + "ps", title:L("Вимкнути групу «","Выключить группу «") + u.nm + "»",
           why:hist(u) + L(" Шанс, що це розкид, "," Шанс, что это разброс, ") + Math.max(1, Math.round(Math.min(u.J.q, u.J2.q) * 100)) + "%." + days(u) + (g ? L(" Проти інших груп кампанії "," Против других групп кампании ") + g + "." : "") + (best ? L(" Група «"," Группа «") + best.nm + L("» дає лід за ","» дает лид по ") + m(best.W.s / best.W.l) + L(" — гроші краще працюють там."," — деньги лучше работают там.") : ""),

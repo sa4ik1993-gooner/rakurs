@@ -34,7 +34,14 @@ function plAge(at){ const t = Date.parse(at); if (!isFinite(t)) return null; con
 /* когда Хиро последний раз перепроверил совет: пересчёт ленты по свежим цифрам (PLA.at) позже, чем совет дан, и совет не устарел — «перевірив о 13:38» */
 function plChecked(p, x){ const a = typeof PLA !== "undefined" && PLA[p.id], t = a && !a.load && a.at, c = Date.parse(x.at); if (!t || !isFinite(c) || t <= c + 6e4) return "";
   return L("перевірив о ","проверил в ") + new Date(t).toLocaleString("sv-SE", {timeZone:"Europe/Kyiv"}).slice(11, 16); }
-function plStaleJ(p, x){ const y = x.payload || {}; if (x.kind !== "reco" || x.status !== "new" || y.op !== "watch" || typeof judgeCpl !== "function") return null;
+/* C22 (Дмитрий, 01.12.2026). Группа, которую сервер держит «до конца обучения» (ключи ne:/ne2: в журнале автопилота):
+   кабинет не предлагает её выключить сам, пока идёт день проверки и 2 дня после «тримаю». Итог «вимкнути» (ne.res off) — не держим. */
+function plNe(p, sid){ const log = ((PL.st[p.id] || {}).log) || [], d0 = typeof prToday === "function" ? prToday() : new Date().toISOString().slice(0, 10), sh = (s, n) => new Date(Date.parse(s) + n * 864e5).toISOString().slice(0, 10);
+  let h = null; log.slice().reverse().forEach(x => { const y = x.payload || {}, n = y.ne; if (x.kind !== "reco" || !n || String(y.id || "") !== String(sid)) return;
+    h = n.check ? {check:n.check} : Object.assign({}, h || {}, {res:n.res, from:n.from || (h || {}).check}); });
+  if (!h) return null; if (h.res === "off") return null;
+  return h.res === "keep" ? (d0 <= sh(h.from, 2) ? h : null) : (h.check && d0 <= sh(h.check, 1) ? h : null); }
+function plStaleJ(p, x){ const y = x.payload || {}; if (x.kind !== "reco" || x.status !== "new" || y.op !== "watch" || y.ne || typeof judgeCpl !== "function") return null; /* C22: у такого совета своя проверка — на сервере, по дню после обучения */
   const o = plObj(p, x), st = plStat(p, x, o), T = Number(((PL.st[p.id] || {}).settings || {}).target_cpl) || 0; if (!st || !T || !st.s) return null;
   const cid = o.lv === "campaign" ? String(y.id || y.cid || "") : o.lv === "adset" ? (((PLM[p.id] || {}).set || {})[String(y.id || "")] || {}).cid : st.cid;
   const ld = typeof prLday === "function" && typeof prWin === "function" && cid ? prLday(prWin(cid)) : null, J = judgeCpl({spend:st.s, leads:st.l, target:T, ld});
