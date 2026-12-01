@@ -46,49 +46,66 @@ const decPeople = r => { let cur = 1000; return (r.s || []).map(s => { if (decPc
 const decN = v => v == null ? "—" : v >= 10 ? num(Math.round(v)) : dec(v, 1);
 const decMoney = v => (v >= 100 ? num(Math.round(v)) : dec(v)) + " $";
 
-function decView(f, p){ if (decRows(f)) decLtv(f); const x = decCalc(f, p), own = !!decRows(f), d = f.dec || {};
-  const stepH = (r, i) => { const pp = decPeople(r); return r.s.map((s, j) => `<tr class="dect__st${decOn(r) ? "" : " is-off"}"><td></td>
-      <td><span class="dect__in"><i class="decar">→</i><input class="decsn" data-dec="${i}:s:${j}:0" value="${esc(s[0])}" placeholder="${L("що сталося","что произошло")}" aria-label="${L("Крок","Шаг")}"></span></td>
-      <td class="n"><span class="dect__pc"><input class="tin" data-dec="${i}:s:${j}:1" value="${esc(String(s[1] == null ? "" : s[1]))}" inputmode="decimal" placeholder="—" aria-label="${L("Конверсія, %","Конверсия, %")}"> %</span></td>
-      <td class="n num" id="dec-p${i}-${j}">${decN(pp[j])}</td><td></td><td></td>
-      <td>${r.s.length > 1 ? `<button type="button" class="decx" data-act="decDelStep" data-i="${i}" data-j="${j}" aria-label="${L("Прибрати крок","Убрать шаг")}">${ico("close")}</button>` : ""}</td></tr>`).join(""); };
-  const rowH = (r, i) => `<tr class="dect__path${decOn(r) ? "" : " is-off"}">
-      <td><input type="checkbox" data-dec="${i}:on"${decOn(r) ? " checked" : ""} aria-label="${L("Рахувати цей шлях","Считать этот путь")}"></td>
-      <td><span class="dect__in"><span class="decno">${i + 1}</span><input class="decn" data-dec="${i}:n" value="${esc(r.n)}" placeholder="${L("Як лід приносить гроші","Как лид приносит деньги")}" aria-label="${L("Назва шляху","Название пути")}"></span></td>
+/* «Декомпозиція» одной таблицей, как в Excel (Дмитрий, 01.12.2026: «компактно, заполняешь поля — сразу пересчитывает, и сразу выводы»).
+   Сверху строка исходных: план оплат, доля на рекламу (общая для проекта), комиссии. Ниже пути к деньгам с шагами (+ крок).
+   Справа — выводы, пересчитываются на каждый ввод (decLive). */
+function decView(f, p){ if (decRows(f)) decLtv(f); const x = decCalc(f, p), d = f.dec || {};
+  const cell = (key, val, ph, lab, unit) => `<label class="dsg__c"><span>${lab}</span><span class="dsg__v"><input class="dsin" data-dec="${key}" value="${esc(String(val == null ? "" : val))}" inputmode="decimal" placeholder="${ph}" aria-label="${esc(lab)}">${unit ? `<i>${unit}</i>` : ""}</span></label>`;
+  const strip = `<div class="dsg">${cell("g:pay", f.tg.pay, "0", L("План оплат на місяць","План оплат в месяц"), "")}
+    ${cell("g:share", p.tg.share, "25", L("Частка виручки на рекламу","Доля выручки на рекламу") + " " + hint(L("Спільна для всіх воронок проєкту. Ціль ліда = виручка з 1 ліда × ця частка.","Общая для всех воронок проекта. Цель лида = выручка с 1 лида × эта доля.")), "%")}
+    ${cell("fee:v", d.feeOn === false ? "" : d.fee, "0", L("Комісії","Комиссии") + " " + hint(L("Еквайринг, розстрочка, повернення — відсоток від усієї виручки.","Эквайринг, рассрочка, возвраты — процент от всей выручки.")), "%")}</div>`;
+  const stepH = (r, i) => { const pp = decPeople(r); return r.s.map((s, j) => `<tr class="dsh__st${decOn(r) ? "" : " is-off"}"><td class="dsh__nm"><i>→</i><input class="dsin dsin--t" data-dec="${i}:s:${j}:0" value="${esc(s[0])}" placeholder="${L("що сталося","что произошло")}" aria-label="${L("Крок","Шаг")}">${r.s.length > 1 ? `<button type="button" class="dsx" data-act="decDelStep" data-i="${i}" data-j="${j}" aria-label="${L("Прибрати крок","Убрать шаг")}">${ico("close")}</button>` : ""}</td>
+      <td class="n"><input class="dsin" data-dec="${i}:s:${j}:1" value="${esc(String(s[1] == null ? "" : s[1]))}" inputmode="decimal" placeholder="—" aria-label="${L("Конверсія, %","Конверсия, %")}"></td>
+      <td class="n num" id="dec-p${i}-${j}">${decN(pp[j])}</td><td></td><td></td></tr>`).join(""); };
+  const rowH = (r, i) => `<tr class="dsh__path${decOn(r) ? "" : " is-off"}"><td class="dsh__nm"><input type="checkbox" data-dec="${i}:on"${decOn(r) ? " checked" : ""} aria-label="${L("Рахувати цей шлях","Считать этот путь")}"><span class="decno">${i + 1}</span><input class="dsin dsin--t dsin--b" data-dec="${i}:n" value="${esc(r.n)}" placeholder="${L("Як лід приносить гроші","Как лид приносит деньги")}" aria-label="${L("Назва шляху","Название пути")}">${i ? `<button type="button" class="dsx" data-act="decDelRow" data-i="${i}" aria-label="${L("Прибрати шлях","Убрать путь")}">${ico("trash")}</button>` : ""}</td>
       <td></td><td></td>
-      <td class="n"><span class="dect__pc"><input class="tin" data-dec="${i}:c" value="${esc(String(r.c == null ? "" : r.c))}" inputmode="decimal" placeholder="0" aria-label="${L("Чек, $","Чек, $")}"> $</span></td>
-      <td class="n num" id="dec-v${i}"><b>${decOn(r) && x.per[i] ? decMoney(x.per[i] * 1000) : "—"}</b></td>
-      <td>${i ? `<button type="button" class="decx" data-act="decDelRow" data-i="${i}" aria-label="${L("Прибрати шлях","Убрать путь")}">${ico("trash")}</button>` : ""}</td></tr>
-    ${stepH(r, i)}<tr class="dect__add"><td></td><td colspan="6"><button type="button" class="btn btn--sm btn--text" data-act="decAddStep" data-i="${i}">${ico("plus")} ${L("крок","шаг")}</button></td></tr>`;
-  const feeH = `<tr class="dect__path dect__fee${d.feeOn === false ? " is-off" : ""}"><td><input type="checkbox" data-dec="fee:on"${d.feeOn === false ? "" : " checked"} aria-label="${L("Рахувати комісії","Считать комиссии")}"></td>
-      <td><b>${L("Комісії","Комиссии")}</b> ${hint(L("Еквайринг, розстрочка, повернення — відсоток від усієї виручки.","Эквайринг, рассрочка, возвраты — процент от всей выручки."))}</td>
-      <td class="n"><span class="dect__pc">− <input class="tin" data-dec="fee:v" value="${esc(String(d.fee == null ? "" : d.fee))}" inputmode="decimal" placeholder="0" aria-label="${L("Комісії, %","Комиссии, %")}"> %</span></td><td></td><td></td>
-      <td class="n num" id="dec-fee">${x.fee && x.gross ? "− " + decMoney(x.gross * 1000 * x.fee / 100) : "—"}</td><td></td></tr>`;
-  return `<div class="panel decp"><div class="row sp"><span class="tag">${L("Звідки гроші з 1 000 лідів","Откуда деньги с 1 000 лидов")}</span>${hint(L("Кожен рядок — шлях до грошей. Відсоток кроку — від попереднього кроку, перший — від лідів. Галочка — рахувати шлях чи ні. З підсумку береться ціль ліда для автопілота.","Каждая строка — путь к деньгам. Процент шага — от предыдущего шага, первый — от лидов. Галочка — считать путь или нет. Из итога берется цель лида для автопилота."), "wide")}</div>
-    <div class="tw dect"><table class="tnar"><thead><tr><th class="dect__ck"></th><th>${L("Етап","Этап")}</th><th class="n">${L("Конверсія","Конверсия")}</th><th class="n">${L("Людей","Людей")}</th><th class="n">${L("Чек","Чек")}</th><th class="n">${L("Виручка","Выручка")}</th><th class="dect__x"></th></tr></thead>
-    <tbody><tr class="dect__lead"><td></td><td><b>${L("Ліди","Лиды")}</b></td><td></td><td class="n num">1 000</td><td></td><td></td><td></td></tr>
-    ${x.rows.map(rowH).join("")}${feeH}</tbody></table></div>
-    <div class="dect__more"><span class="sub">${L("Додати шлях:","Добавить путь:")}</span>${DEC_ADD(f).map(a => `<button type="button" class="chip" data-act="decAddRow" data-v="${a[0]}">${ico("plus")} ${a[1]}</button>`).join("")}</div>
-    <div class="decsum" id="dec-sum">${decSumH(x, p, f)}</div></div>`; }
-/* итог: выручка → цель лида; факт цены лида → окупаемость трафика в целом (все пути, а не только первая продажа) */
-function decSumH(x, p, f){ const fact = f && typeof geFact === "function" ? geFact(p, f) : null, roas = fact && fact.cpl > 0 && x.rpl ? x.rpl / fact.cpl : 0, pt = f && typeof decPilot === "function" ? decPilot(f, p) : null;
-  const k = (t, v, cls, h) => `<div${cls ? ` class="${cls}"` : ""}><dt>${t}${h ? " " + hint(h) : ""}</dt><dd class="num">${v}</dd></div>`;
-  return `<dl class="decsum__k">${k(L("Виручка з 1 000 лідів","Выручка с 1 000 лидов"), x.rpl ? decMoney(x.rpl * 1000) : "—")}${k(L("З 1 ліда","С 1 лида"), x.rpl ? dec(x.rpl) + " $" : "—")}
-    ${k(L("На рекламу","На рекламу"), (+p.tg.share || 0) + "%", "", L("З цілей проєкту: яку частку виручки готові віддати на рекламу.","Из целей проекта: какую долю выручки готовы отдать на рекламу."))}
-    ${k(L("Ціль ліда","Цель лида"), x.cap ? dec(x.cap) + " $" : "—", "decsum__cap")}
-    ${fact ? k(L("Лід зараз","Лид сейчас"), dec(fact.cpl) + " $", "", fact.label) : ""}
-    ${roas ? k(L("Окупність трафіку","Окупаемость трафика"), "×" + dec(roas, 1), roas >= 1 ? "decsum__ok" : "decsum__bad", L("Виручка з ліда за всіма шляхами ÷ ціна ліда зараз. Менше ×1 — реклама дорожча за гроші, які приносить.","Выручка с лида по всем путям ÷ цена лида сейчас. Меньше ×1 — реклама дороже денег, которые приносит.")) : ""}</dl>
+      <td class="n"><input class="dsin" data-dec="${i}:c" value="${esc(String(r.c == null ? "" : r.c))}" inputmode="decimal" placeholder="0" aria-label="${L("Чек, $","Чек, $")}"></td>
+      <td class="n num" id="dec-v${i}"><b>${decOn(r) && x.per[i] ? decMoney(x.per[i] * 1000) : "—"}</b></td></tr>
+    ${stepH(r, i)}<tr class="dsh__add"><td colspan="5"><button type="button" class="dsadd" data-act="decAddStep" data-i="${i}">${ico("plus")} ${L("крок","шаг")}</button></td></tr>`;
+  return `<div class="dsgrid"><div class="panel decp dsp"><div class="row sp"><span class="tag">${L("Декомпозиція: звідки гроші з 1 000 лідів","Декомпозиция: откуда деньги с 1 000 лидов")}</span>${hint(L("Кожен рядок — шлях до грошей. Відсоток кроку — від попереднього кроку, перший — від лідів. Галочка — рахувати шлях чи ні. Усе перераховується одразу.","Каждая строка — путь к деньгам. Процент шага — от предыдущего шага, первый — от лидов. Галочка — считать путь или нет. Все пересчитывается сразу."))}</div>
+    ${strip}
+    <div class="tw dsh"><table><thead><tr><th>${L("Етап","Этап")}</th><th class="n">${L("Конв., %","Конв., %")}</th><th class="n">${L("Людей","Людей")}</th><th class="n">${L("Чек, $","Чек, $")}</th><th class="n">${L("Виручка","Выручка")}</th></tr></thead>
+    <tbody><tr class="dsh__lead"><td>${L("Ліди","Лиды")}</td><td></td><td class="n num">1 000</td><td></td><td></td></tr>
+    ${x.rows.map(rowH).join("")}
+    <tr class="dsh__tot"><td>${L("Разом","Итого")}<small id="dec-fee">${x.fee && x.gross ? " · " + L("комісії − ","комиссии − ") + decMoney(x.gross * 1000 * x.fee / 100) : ""}</small></td><td></td><td></td><td></td><td class="n num" id="dec-tot">${x.rpl ? decMoney(x.rpl * 1000) : "—"}</td></tr></tbody></table></div>
+    <div class="dect__more"><span class="sub">${L("Додати шлях:","Добавить путь:")}</span>${DEC_ADD(f).map(a => `<button type="button" class="chip" data-act="decAddRow" data-v="${a[0]}">${ico("plus")} ${a[1]}</button>`).join("")}</div></div>
+    <aside class="panel dsc" aria-live="polite"><span class="tag">${L("Висновки","Выводы")}</span><div id="dec-sum">${decSumH(x, p, f)}</div></aside></div>`; }
+/* выводы: цифры наверху, ниже — что из них следует (пересчёт на каждый ввод) */
+function decSumH(x, p, f){ const fact = f && typeof geFact === "function" ? geFact(p, f) : null, cpl = fact && fact.cpl > 0 ? fact.cpl : 0, roas = cpl && x.rpl ? x.rpl / cpl : 0, pt = f && typeof decPilot === "function" ? decPilot(f, p) : null;
+  const k = (t, v, cls, h) => `<div${cls ? ` class="${cls}"` : ""}><dt>${t}${h ? " " + hint(h) : ""}</dt><dd class="num">${v}</dd></div>`, M = v => decMoney(v), pc = v => Math.round(v) + "%";
+  const out = [];
+  if (!x.rpl) out.push(["bad", L("Заповни відсотки й чек хоча б в одному шляху — без цього ціль ліда не порахувати.","Заполни проценты и чек хотя бы в одном пути — без этого цель лида не посчитать.")]);
+  else {
+    out.push(["", L("Ціль ліда ","Цель лида ") + `<b>${M(x.cap)}</b>` + L(" = з 1 ліда "," = с 1 лида ") + M(x.rpl) + " × " + pc(x.share * 100) + L(" на рекламу."," на рекламу.")]);
+    if (cpl) out.push(cpl <= x.cap ? ["ok", L("Лід зараз ","Лид сейчас ") + M(cpl) + L(" — у межах цілі, запас "," — в пределах цели, запас ") + pc((1 - cpl / x.cap) * 100) + L(". Реклама забирає ",". Реклама забирает ") +pc(cpl / x.rpl * 100) + L(" виручки."," выручки.")]
+      : ["bad", L("Лід зараз ","Лид сейчас ") + M(cpl) + L(" — дорожче цілі на "," — дороже цели на ") + pc((cpl / x.cap - 1) * 100) + L(": реклама забирає ",": реклама забирает ") + pc(cpl / x.rpl * 100) + L(" виручки замість "," выручки вместо ") + pc(x.share * 100) + "."]);
+    const t = typeof fT === "function" ? fT(f, p) : null;
+    if (t && t.pay > 0 && t.leads > 0) out.push(["", L("На ","На ") + num(t.pay) + L(" оплат на місяць треба "," оплат в месяц нужно ") + `<b>${num(Math.round(t.leads))}</b>` + L(" лідів і бюджет "," лидов и бюджет ") + `<b>${M(t.leads * x.cap)}</b>` + L(" за ціною цілі"," по цене цели") + (cpl ? L(", за нинішньою ціною — ",", по нынешней цене — ") + M(t.leads * cpl) : "") + L(". Виручка ~",". Выручка ~") + M(t.leads * x.rpl) + "."]);
+    const on = x.rows.map((r, i) => ({r, v:x.per[i]})).filter(z => z.v > 0);
+    if (on.length > 1) { const b = on.sort((a, c) => c.v - a.v)[0]; out.push(["", L("Найбільше грошей дає «","Больше всего денег дает «") + esc(b.r.n || "—") + "» — " + pc(b.v / x.gross * 100) + L(" виручки."," выручки.")]); }
+    /* самый сильный рычаг: +10% к конверсии одного шага поднимает выручку его пути на 10% */
+    let best = null; x.rows.forEach((r, i) => { if (!decOn(r) || !x.per[i]) return; (r.s || []).forEach(s => { if (!decPct(s[1])) return; const dv = x.per[i] * 0.1 * (1 - x.fee / 100) * x.share; if (!best || dv > best.dv) best = {dv, s:s[0], n:r.n}; }); });
+    if (best && best.dv >= 0.01) out.push(["", L("Найсильніший важіль — крок «","Самый сильный рычаг — шаг «") + esc(best.s || "—") + "» (" + esc(best.n || "") + L("): +10% до його конверсії піднімуть ціль ліда на ","): +10% к его конверсии поднимут цель лида на ") + M(best.dv) + "."]); }
+  const empty = x.rows.reduce((n, r) => n + (decOn(r) ? (r.s || []).filter(s => !decPct(s[1])).length + (decPct(r.c) ? 0 : 1) : 0), 0);
+  if (empty) out.push(["warn", L("Не заповнено полів: ","Не заполнено полей: ") + empty + L(" — ці шляхи поки дають 0 $."," — эти пути пока дают 0 $.")]);
+  return `<dl class="dsc__k">${k(L("З 1 ліда","С 1 лида"), x.rpl ? M(x.rpl) : "—")}${k(L("Ціль ліда","Цель лида"), x.cap ? M(x.cap) : "—", "dsc__cap")}
+    ${cpl ? k(L("Лід зараз","Лид сейчас"), M(cpl), cpl <= x.cap ? "dsc__ok" : "dsc__bad", fact.label) : ""}
+    ${roas ? k(L("Окупність","Окупаемость"), "×" + dec(roas, 1), roas >= 1 ? "dsc__ok" : "dsc__bad", L("Виручка з ліда за всіма шляхами ÷ ціна ліда зараз. Менше ×1 — реклама дорожча за гроші, які приносить.","Выручка с лида по всем путям ÷ цена лида сейчас. Меньше ×1 — реклама дороже денег, которые приносит.")) : ""}</dl>
+    <ul class="dsc__l">${out.map(o => `<li${o[0] ? ` class="is-${o[0]}"` : ""}>${o[1]}</li>`).join("")}</ul>
     ${pt ? `<p class="sub decsum__pl">${pt}</p>` : ""}`; }
 /* живой пересчёт без перерисовки экрана — фокус в поле не теряется */
 function decLive(f, p){ const x = decCalc(f, p);
   x.rows.forEach((r, i) => { const v = $("dec-v" + i); if (v) v.innerHTML = "<b>" + (decOn(r) && x.per[i] ? decMoney(x.per[i] * 1000) : "—") + "</b>"; decPeople(r).forEach((n, j) => { const el = $("dec-p" + i + "-" + j); if (el) el.textContent = decN(n); }); });
-  const fe = $("dec-fee"); if (fe) fe.textContent = x.fee && x.gross ? "− " + decMoney(x.gross * 1000 * x.fee / 100) : "—";
+  const fe = $("dec-fee"); if (fe) fe.textContent = x.fee && x.gross ? " · " + L("комісії − ","комиссии − ") + decMoney(x.gross * 1000 * x.fee / 100) : "";
+  const tt = $("dec-tot"); if (tt) tt.textContent = x.rpl ? decMoney(x.rpl * 1000) : "—";
   const sm = $("dec-sum"); if (sm) sm.innerHTML = decSumH(x, p, f); const c = $("w-calc"); if (c) c.innerHTML = calcF(f, p); decPilotPush(f, p); }
 document.addEventListener("input", e => { const t = e.target; if (!t.dataset || t.dataset.dec == null || !own()) return; const f = F(), p = P(); if (!f || !p) return;
-  const rows = decOwn(f), k = t.dataset.dec.split(":");
-  if (k[0] === "fee") { if (k[1] === "on") { f.dec.feeOn = t.checked; t.closest("tr").classList.toggle("is-off", !t.checked); } else f.dec.fee = t.value; save(); decLive(f, p); return; }
+  const k = t.dataset.dec.split(":");
+  if (k[0] === "g") { const v = Math.max(0, +String(t.value).replace(",", ".") || 0); if (k[1] === "pay") f.tg.pay = v; else if (k[1] === "share") p.tg.share = Math.min(100, v); save(); decLive(f, p); return; }
+  const rows = decOwn(f);
+  if (k[0] === "fee") { if (k[1] === "on") { f.dec.feeOn = t.checked; t.closest("tr").classList.toggle("is-off", !t.checked); } else { f.dec.fee = t.value; f.dec.feeOn = true; } save(); decLive(f, p); return; }
   const r = rows[+k[0]]; if (!r) return;
-  if (k[1] === "on") { r.on = t.checked; const tr = t.closest("tr"); for (let el = tr; el && !(el !== tr && el.classList.contains("dect__path")); el = el.nextElementSibling) el.classList.toggle("is-off", !t.checked); }
+  if (k[1] === "on") { r.on = t.checked; const tr = t.closest("tr"); for (let el = tr; el && !(el !== tr && el.classList.contains("dsh__path")); el = el.nextElementSibling) el.classList.toggle("is-off", !t.checked); }
   else if (k[1] === "n") r.n = t.value; else if (k[1] === "c") r.c = t.value; else if (k[1] === "s") { const s = r.s[+k[2]]; if (s) s[+k[3]] = t.value; }
   decSync(f); save(); decLive(f, p); });
 Object.assign(ACT, {
