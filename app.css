@@ -712,6 +712,7 @@ body.has-tabbar .only-m{display:flex}
 .ge tr[data-act]{cursor:pointer} .ge td small{display:block}
 .ge tr.ge--crit td:first-child{box-shadow:none} .ge tr.ge--warn td:first-child{box-shadow:none}
 .kpis--4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.kpis--3{grid-template-columns:repeat(3,minmax(0,1fr))}
 @media (max-width:640px){ .kpis--4{grid-template-columns:repeat(2,minmax(0,1fr))} }
 
 .tr .trf{border-top:1px solid var(--line);padding:var(--s-2) 0;display:flex;flex-direction:column;gap:var(--s-1)}

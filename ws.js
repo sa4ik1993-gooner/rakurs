@@ -371,13 +371,16 @@ document.addEventListener("toggle", e => { const d = e.target; if (!d.dataset ||
 /* «Як іде»: цели и декомпозиция видны сразу при открытии воронки (Дмитрий, 29.11.2026: «это основное, без чего нельзя запускаться»).
    План на месяц → пути к деньгам с процентами и чеком → выручка с лида, цель лида, факт, окупаемость → вывод. Правка — в «Налаштуваннях». */
 function fGoalsCard(f, p, ge){ const hasDec = typeof decCalc === "function", x = hasDec ? decCalc(f, p) : null, t = fT(f, p), ok = f.tg.pay > 0 && x && x.rpl > 0;
-  const head = `<div class="row sp"><span class="tag">${L("Цілі й декомпозиція","Цели и декомпозиция")}</span>${ok ? `<button type="button" class="lnk" data-act="wsFtab" data-v="dec">${L("Змінити","Изменить")}</button>` : ""}</div>`;
+  const head = `<div class="row sp"><span class="tag">${L("Цілі","Цели")}</span>${ok ? `<button type="button" class="lnk" data-act="wsFtab" data-v="dec">${L("Декомпозиція","Декомпозиция")} →</button>` : ""}</div>`;
   if (!ok) return `<div class="panel">${head}${empty(L("Цілі не заповнено","Цели не заполнены"), L("Без плану оплат і декомпозиції запускати не можна: Хіро не знає, скільки може коштувати лід і чи окупиться реклама.","Без плана оплат и декомпозиции запускать нельзя: Хиро не знает, сколько может стоить лид и окупится ли реклама."), `<button type="button" class="btn btn--sm" data-act="wsFtab" data-v="dec">${L("Заповнити цілі","Заполнить цели")}</button>`)}</div>`;
   const plan = [[L("План оплат на місяць","План оплат в месяц"), num(t.pay)], [L("Потрібно лідів","Нужно лидов"), num(Math.round(t.leads))], [L("Бюджет","Бюджет"), money(t.bud)], [L("Виручка","Выручка"), money(t.rev)]];
   const rows = x.rows.map((r, i) => { const on = typeof decOn === "function" ? decOn(r) : true, st = (r.s || []).filter(s => decPct(s[1])), full = on && st.length && decPct(r.c) > 0;
     return `<li${on ? "" : ' class="is-off"'}><b>${esc(r.n || "—")}</b><span class="decpath">${full ? st.map(s => esc(s[0]) + " " + dec(decPct(s[1]), decPct(s[1]) % 1 ? 1 : 0).replace(/,0$/, "") + "%").join(" · ") + " · " + L("чек ","чек ") + decMoney(decPct(r.c)) : on ? L("не заповнено — у розрахунок не входить","не заполнено — в расчет не входит") : L("вимкнено","выключено")}</span>${full ? `<span class="num">${dec(x.per[i] * (1 - (x.fee || 0) / 100))} $ ${L("з ліда","с лида")}</span>` : ""}</li>`; }).join("");
-  return `<div class="panel">${head}<div class="kpis kpis--4">${plan.map(k => `<div class="kpi"><small>${k[0]}</small><strong>${k[1]}</strong></div>`).join("")}</div>
-    <ul class="fgd">${rows}</ul><div class="decsum">${decSumH(x, p, f)}</div>${geList(ge)}</div>`; }
+  /* 02.12.2026, Дмитрий: «зачем в "Як іде" опять декомпозиция — есть отдельный раздел; минимум информации, без повторов».
+     Здесь — только три ориентира (цель лида, ROAS, план оплат) и предупреждения; пути, выводы и правка — во вкладке «Декомпозиція». */
+  const kk = [[L("Ціль ліда","Цель лида"), decMoney(x.cap)], ["ROAS " + L("план","план"), typeof decRoas === "function" && x.share ? decRoasT(decRoas(x.share * 100)) + "×" : "—"], [L("План оплат на місяць","План оплат в месяц"), num(t.pay)]];
+  void plan; void rows;
+  return `<div class="panel">${head}<div class="kpis kpis--3">${kk.map(k => `<div class="kpi"><small>${k[0]}</small><strong>${k[1]}</strong></div>`).join("")}</div>${geList(ge)}</div>`; }
 function vFunnel(f, p){
   const ch = fChain(f,p), t = W.ftab, hasConn = Object.values(p.conn).some(Boolean);
   const ready = [[L("Офер і ціна","Оффер и цена"),ch[0][2]],[L("ЦА: хоча б один сегмент","ЦА: хотя бы один сегмент"),ch[1][2]],[L("Лендинг","Лендинг"),ch[2][2]],[L("Креативи: від трьох","Креативы: от трех"),ch[3][2]],[L("Цілі воронки","Цели воронки"),ch[4][2]],[L("Кабінети позначено до підключення","Кабинеты отмечены к подключению"),hasConn]];
