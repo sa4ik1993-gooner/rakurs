@@ -8,8 +8,23 @@ const decPct = v => { const n = +String(v == null ? "" : v).replace(",", "."); r
 const decConv = r => { const f = (r.s || []).filter(s => decPct(s[1])); return f.length ? f.reduce((a, s) => a * decPct(s[1]) / 100, 1) : 0; };
 const decRows = f => f && f.dec && Array.isArray(f.dec.rows) && f.dec.rows.length ? f.dec.rows : null;
 /* строки по умолчанию — из старых целей воронки, чтобы ничего не поменялось, пока человек не правит */
-const decBase = f => [{n:L("Купили на вебінарі","Купили на вебинаре"), s:[[L("Лід → бронювання","Лид → бронь"), f.tg.l2b], [L("Бронювання → оплата","Бронь → оплата"), f.tg.b2p]], c:f.tg.check}];
-const decOf = f => { if (decRows(f)) decLtv(f); return decRows(f) || decBase(f); };
+/* Перший шлях — з того, як продає ця воронка (f.sale): консультація, дзвінок, запис… Вебінарний — лише для вебінарних воронок (Дмитрій, 02.12.2026). */
+const DEC_WEB = ["web", "autoweb", ""];
+const decCap = x => x ? x.charAt(0).toUpperCase() + x.slice(1) : x;
+function decBase(f){ const sp = typeof saleGet === "function" ? saleGet(f.sale) : null;
+  if (!sp || DEC_WEB.includes(f.sale || "")) return [{n:L("Купили на вебінарі","Купили на вебинаре"), s:[[L("Лід → бронювання","Лид → бронь"), f.tg.l2b], [L("Бронювання → оплата","Бронь → оплата"), f.tg.b2p]], c:f.tg.check}];
+  const st = String(sp.steps || "").split("→").map(x => x.trim()).filter(Boolean), pre = /^(реклама|лендинг|сайт|квіз|квиз|картка товару|карточка товара)$/i;
+  let i = 0; while (i < st.length - 1 && pre.test(st[i])) i++;   /* перший крок після реклами й лендингу — це лід */
+  const after = st.slice(i + 1), nodes = [L("Лід","Лид"), ...after];
+  const steps = after.length ? after.map((x, j) => [decCap(nodes[j]) + " → " + x, ""]) : [[L("Лід → оплата","Лид → оплата"), f.tg.b2p]];
+  if (steps.length === 2) { steps[0][1] = f.tg.l2b; steps[1][1] = f.tg.b2p; } else if (steps.length === 1) steps[0][1] = steps[0][1] || f.tg.b2p;
+  return [{n:sp.name, s:steps, c:f.tg.check}]; }
+/* Старий шаблон «Купили на вебінарі» у невебінарній воронці — замінюємо на шлях її продажу (відсотки й чек лишаємо). */
+function decFixBase(f){ const r = decRows(f); if (!r || DEC_WEB.includes(f.sale || "") || !(typeof saleGet === "function" && saleGet(f.sale))) return;
+  const r0 = r[0], web = ["Купили на вебінарі", "Купили на вебинаре"];
+  if (!r0 || !web.includes(r0.n) || r0.s.length !== 2 || r0.s[0][0] !== "Лід → бронювання" && r0.s[0][0] !== "Лид → бронь") return;
+  const b = decBase(f)[0]; r0.n = b.n; if (b.s.length === 2) { r0.s[0][0] = b.s[0][0]; r0.s[1][0] = b.s[1][0]; } else r0.s = b.s.map((x, j) => [x[0], (r0.s[j] || [])[1] || x[1]]); }
+const decOf = f => { if (decRows(f)) { decFixBase(f); decLtv(f); } return decRows(f) || decBase(f); };
 /* шаблоны: проценты новых строк пустые — их заполняет человек или Хиро из продаж, выдуманных цифр нет */
 const DEC_TPL = () => ({
   web: [L("Вебінар","Вебинар"), f => [decBase(f)[0],
@@ -31,7 +46,7 @@ function decCalc(f, p){ const rows = decOf(f), share = (+p.tg.share || 0) / 100;
   const r0 = rows[0] || {s:[]};
   return {rows, per, gross, fee, rpl, share, cap:rpl * share, conv1:decConv(r0), c1:decPct(r0.c) * (1 - fee / 100)}; }
 /* первая правка — таблица становится своей у воронки; строка 1 держит старые поля целей в согласии */
-function decOwn(f){ if (!decRows(f)) f.dec = {rows:JSON.parse(JSON.stringify(decBase(f)))}; decLtv(f); return f.dec.rows; }
+function decOwn(f){ if (!decRows(f)) f.dec = {rows:JSON.parse(JSON.stringify(decBase(f)))}; decFixBase(f); decLtv(f); return f.dec.rows; }
 /* Допродажи из целей воронки (tg.ltv, % к первой оплате) — отдельной строкой таблицы, иначе своя таблица их теряла (26.11: 3,60 $ вместо 5,04 $) */
 function decLtv(f){ const d = f && f.dec; if (!d || !Array.isArray(d.rows) || d.ltvDone) return; d.ltvDone = 1; const v = decPct((f.tg || {}).ltv), r0 = d.rows[0]; if (!v || !r0) return;
   d.rows.push({k:"up", n:L("Допродажі покупцям","Допродажи купившим"), s:[[L("Купили (рядок 1)","Купили (строка 1)"), Math.round(decConv(r0) * 10000) / 100], [L("Докупили","Докупили"), v]], c:decPct(r0.c) || ""}); }
@@ -60,7 +75,7 @@ function decView(f, p){ if (decRows(f)) decLtv(f); const x = decCalc(f, p), d = 
   const stepH = (r, i) => { const pp = decPeople(r); return r.s.map((s, j) => `<tr class="dsh__st${decOn(r) ? "" : " is-off"}"><td class="dsh__nm"><i>→</i><input class="dsin dsin--t" data-dec="${i}:s:${j}:0" value="${esc(s[0])}" placeholder="${L("що сталося","что произошло")}" aria-label="${L("Крок","Шаг")}">${r.s.length > 1 ? `<button type="button" class="dsx" data-act="decDelStep" data-i="${i}" data-j="${j}" aria-label="${L("Прибрати крок","Убрать шаг")}">${ico("close")}</button>` : ""}</td>
       <td class="n"><input class="dsin" data-dec="${i}:s:${j}:1" value="${esc(String(s[1] == null ? "" : s[1]))}" inputmode="decimal" placeholder="—" aria-label="${L("Конверсія, %","Конверсия, %")}"></td>
       <td class="n num" id="dec-p${i}-${j}">${decN(pp[j])}</td><td></td><td></td></tr>`).join(""); };
-  const rowH = (r, i) => `<tr class="dsh__path${decOn(r) ? "" : " is-off"}"><td class="dsh__nm"><input type="checkbox" data-dec="${i}:on"${decOn(r) ? " checked" : ""} aria-label="${L("Рахувати цей шлях","Считать этот путь")}"><span class="decno">${i + 1}</span><input class="dsin dsin--t dsin--b" data-dec="${i}:n" value="${esc(r.n)}" placeholder="${L("Як лід приносить гроші","Как лид приносит деньги")}" aria-label="${L("Назва шляху","Название пути")}">${i ? `<button type="button" class="dsx" data-act="decDelRow" data-i="${i}" aria-label="${L("Прибрати шлях","Убрать путь")}">${ico("trash")}</button>` : ""}</td>
+  const rowH = (r, i, rows) => `<tr class="dsh__path${decOn(r) ? "" : " is-off"}"><td class="dsh__nm"><input type="checkbox" data-dec="${i}:on"${decOn(r) ? " checked" : ""} aria-label="${L("Рахувати цей шлях","Считать этот путь")}"><span class="decno">${i + 1}</span><input class="dsin dsin--t dsin--b" data-dec="${i}:n" value="${esc(r.n)}" placeholder="${L("Як лід приносить гроші","Как лид приносит деньги")}" aria-label="${L("Назва шляху","Название пути")}">${rows.length > 1 ? `<button type="button" class="dsx" data-act="decDelRow" data-i="${i}" aria-label="${L("Прибрати шлях","Убрать путь")}">${ico("trash")}</button>` : ""}</td>
       <td></td><td></td>
       <td class="n"><input class="dsin" data-dec="${i}:c" value="${esc(String(r.c == null ? "" : r.c))}" inputmode="decimal" placeholder="0" aria-label="${L("Чек, $","Чек, $")}"></td>
       <td class="n num" id="dec-v${i}"><b>${decOn(r) && x.per[i] ? decMoney(x.per[i] * 1000) : "—"}</b></td></tr>
@@ -121,7 +136,7 @@ Object.assign(ACT, {
   decAddRow(d){ const f = F(), p = P(); if (!f) return false; const rows = decOwn(f), a = DEC_ADD(f).find(z => z[0] === d.v) || DEC_ADD(f).slice(-1)[0], s = JSON.parse(JSON.stringify(a[2]));
     if (a[0] === "up" && rows[0]) s[0][1] = Math.round(decConv(rows[0]) * 10000) / 100;
     rows.push({k:a[0], n:a[0] === "own" ? "" : a[1], s, c:a[3] || ""}); save(); if (p) decPilotPush(f, p); },
-  decDelRow(d){ const f = F(), p = P(); if (!f) return false; const rows = decOwn(f); if (+d.i > 0) rows.splice(+d.i, 1); save(); if (p) decPilotPush(f, p); },
+  decDelRow(d){ const f = F(), p = P(); if (!f) return false; const rows = decOwn(f); if (rows.length > 1) { rows.splice(+d.i, 1); decSync(f); } save(); if (p) decPilotPush(f, p); },
   decAddStep(d){ const f = F(); if (!f) return false; const r = decOwn(f)[+d.i]; if (r) r.s.push(["", ""]); save(); },
   decDelStep(d){ const f = F(); if (!f) return false; const r = decOwn(f)[+d.i]; if (r && r.s.length > 1) r.s.splice(+d.j, 1); decSync(f); save(); const p = P(); if (p) decPilotPush(f, p); },
 });
