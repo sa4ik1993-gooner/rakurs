@@ -71,11 +71,41 @@ function bdLand(l){ if (!l) return null; const heads = (l.heads || []).filter(bd
   return {heads, paras, bl:(l.bullets || []).filter(x => x.length <= 120 && bdWhole(x)), desc:bdWhole(l.desc) ? l.desc : "", title:l.title || "",
     cta:(l.cta || []).slice().sort((x, y) => y.length - x.length)[0] || {uk:"Реєструйтеся за посиланням", ru:"Регистрируйтесь по ссылке", en:"Sign up via the link"}[l.lang] || ""}; }
 /* Чернетки з лендингу: повна (абзац + пункти + заклик) і коротка (заголовок-гачок + 3 пункти + заклик). Людина обирає й править. */
-function bdDrafts(l){ const x = bdLand(l); if (!x) return []; const head = x.heads[0] || x.title || "", lead = x.paras[0] || x.desc || "", cta = x.cta ? "👉 " + x.cta : "", out = [];
-  if (lead || x.bl.length) out.push({k:"land", label:L("Чернетка з лендингу","Черновик с лендинга"), body:[lead || head, x.bl.slice(0, 4).map(b => "✔️ " + b).join("\n"), cta].filter(Boolean).join("\n\n"), title:head.length <= 90 ? head : ""});
-  const hook = [x.heads[1], x.desc, head].find(h => h && h.length <= 140 && h !== lead) || "", b2 = x.bl.slice(x.bl.length > 5 ? 4 : 0, (x.bl.length > 5 ? 4 : 0) + 3);
-  if (hook && b2.length) out.push({k:"land2", label:L("Коротка чернетка з лендингу","Короткий черновик с лендинга"), body:[hook, b2.map(b => "— " + b).join("\n"), cta].filter(Boolean).join("\n\n"), title:(x.heads.find(h => h !== head && h.length <= 60) || (head.length <= 90 ? head : ""))});
+/* C30. Хіро вчиться в кожного користувача: як любить текст (коротко, без емодзі, без сум доходу, без відгуків) і які рядки вичеркує.
+   Зберігається в профілі користувача (ME.tx → Supabase user metadata), тож працює на будь-якому пристрої й у будь-якому проєкті. */
+const TXP = () => (ME.tx = Object.assign({short:false, emoji:true, money:true, reviews:true, ban:[]}, ME.tx || {}));
+const txNorm = l => String(l || "").replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\uFE0F✔✓•—–-]/gu, "").replace(/\s+/g, " ").trim().toLowerCase().slice(0, 120);
+const txMoney = l => /\$|грн|€|дох[іо]д|заробі|заробл|зарабат|зарплат/i.test(l);
+const txReview = l => /^\W*\d{2}\s*(рок|рік|год|лет)/i.test(l) || /відгук|отзыв|досвіду в .{1,20} не було|опыта в .{1,20} не было/i.test(l);
+const txBullet = l => /^\s*([\u{2700}-\u{27BF}\u{2600}-\u{26FF}\u{1F300}-\u{1FAFF}]\uFE0F?|[—–•\-✓])\s*/u.test(l);
+const txOk = (l, P) => !(P.money === false && txMoney(l)) && !(P.reviews === false && txReview(l)) && !(P.ban || []).includes(txNorm(l));
+/* Правки застосовуються до будь-якого тексту — і до чернетки, і до вже зміненого людиною. */
+function txApply(text, P){ let lines = String(text || "").split("\n").filter(l => !l.trim() || (txBullet(l) ? txOk(l, P) : !(P.ban || []).includes(txNorm(l))));   /* суми й відгуки прибираємо лише з пунктів, не з першого абзацу */
+  if (P.emoji === false) lines = lines.map(l => l.replace(/^\s*[\u{2700}-\u{27BF}\u{2600}-\u{26FF}\u{1F300}-\u{1FAFF}]\uFE0F?\s*/u, txBullet(l) && !/^\s*👉/u.test(l) ? "— " : "").replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B50}\uFE0F]/gu, "").replace(/ {2,}/g, " "));
+  if (P.short) { const paras = lines.join("\n").split(/\n{2,}/), out = []; paras.forEach((p, k) => { const ls = p.split("\n");
+      if (ls.every(txBullet)) out.push(ls.slice(0, 3).join("\n")); else if (k === 0) out.push((p.match(/^[^.!?]+[.!?]/) || [p])[0].trim()); else if (k === paras.length - 1) out.push(p); });
+    lines = out.join("\n\n").split("\n"); }
+  return lines.join("\n").replace(/\n{3,}/g, "\n\n").trim(); }
+/* Чернетки з лендингу: повна (абзац + пункти + заклик) і коротка (гачок + 3 пункти + заклик) — з урахуванням того, що любить людина. */
+function bdDrafts(l){ const x = bdLand(l); if (!x) return []; const P = TXP(), F0 = BD.form || {}, h = +F0.hook || 0;
+  const bl = x.bl.filter(b => txOk(b, P)), head = x.heads[0] || x.title || "";
+  const leads = [...new Set([x.paras[0], x.desc, x.paras[1], x.heads[1], x.paras[2]].filter(t => t && t.length <= 400 && txOk(t, P)))], lead = leads.length ? leads[h % leads.length] : "";
+  const mark = P.emoji === false ? "— " : "✔️ ", cta = x.cta ? (P.emoji === false ? "" : "👉 ") + x.cta : "", out = [];
+  if (lead || bl.length) out.push({k:"land", label:L("Чернетка з лендингу","Черновик с лендинга"), body:txApply([lead || head, bl.slice(0, 4).map(b => mark + b).join("\n"), cta].filter(Boolean).join("\n\n"), P), title:head.length <= 90 ? head : ""});
+  const hook = [x.heads[1], x.desc, head, ...leads].find(t => t && t.length <= 140 && t !== lead && txOk(t, P)) || "", b2 = bl.slice(bl.length > 5 ? 4 : 0, (bl.length > 5 ? 4 : 0) + 3);
+  if (hook && b2.length) out.push({k:"land2", label:L("Коротка чернетка з лендингу","Короткий черновик с лендинга"), body:txApply([hook, b2.map(b => "— " + b).join("\n"), cta].filter(Boolean).join("\n\n"), P), title:(x.heads.find(t => t !== head && t.length <= 60) || (head.length <= 90 ? head : ""))});
   return out; }
+/* Кнопки правок під текстом + що Хіро вже знає про смак людини. */
+function bdTxFix(dis){ const P = TXP(), c = (v, on, t) => `<button type="button" class="opt" data-act="bdTxFix" data-v="${v}" aria-pressed="${on ? "true" : "false"}"${dis}>${t}</button>`;
+  const known = [P.short && L("коротко","коротко"), P.emoji === false && L("без емодзі","без эмодзи"), P.money === false && L("без сум доходу","без сумм дохода"), P.reviews === false && L("без відгуків у пунктах","без отзывов в пунктах"), P.ban.length && L("не пропоную ","не предлагаю ") + P.ban.length + L(" рядк."," строк.")].filter(Boolean);
+  return `<div class="opts opts--sm bdtxfix"><span class="sub">${L("Правки:","Правки:")}</span>${c("short", P.short, L("Коротше","Короче"))}${c("emoji", P.emoji === false, L("Без емодзі","Без эмодзи"))}${c("money", P.money === false, L("Без сум доходу","Без сумм дохода"))}${c("reviews", P.reviews === false, L("Без відгуків","Без отзывов"))}${c("hook", false, L("Інший початок","Другое начало"))}${c("fresh", false, L("Оновити з лендингу","Обновить с лендинга"))}</div>
+    <span class="sub">${known.length ? L("Хіро пам’ятає твій смак: ","Хиро помнит твой вкус: ") + known.join(" · ") + ` · <button type="button" class="lnk" data-act="bdTxForget"${dis}>${L("забути","забыть")}</button>` : L("Рядки, які ти прибереш із чернетки перед запуском, Хіро запам’ятає й більше не пропонуватиме.","Строки, которые ты уберешь из черновика перед запуском, Хиро запомнит и больше не будет предлагать.")}</span>`; }
+/* Навчання з правок: рядки чернетки, які людина прибрала перед запуском, більше не пропонуємо; прибрала всі емодзі — далі без них. */
+function bdLearn(F0){ const P = TXP(), base = String(F0.base || ""), fin = String(F0.text || ""); if (!base || base === fin) return "";
+  const have = new Set(fin.split("\n").map(txNorm).filter(Boolean)), gone = base.split("\n").map(l => [l, txNorm(l)]).filter(z => z[1] && z[1].length >= 8 && !have.has(z[1]) && !fin.toLowerCase().includes(z[1].slice(0, 40)));
+  const said = []; gone.forEach(z => { if (!P.ban.includes(z[1])) { P.ban.unshift(z[1]); said.push(z[0].trim().slice(0, 40)); } }); P.ban = P.ban.slice(0, 40);
+  const em = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u; if (em.test(base) && !em.test(fin) && P.emoji !== false) { P.emoji = false; said.push(L("без емодзі","без эмодзи")); }
+  if (said.length) meSave(); return said.length ? L("Хіро запам’ятав твої правки: ","Хиро запомнил твои правки: ") + said.slice(0, 3).join("; ") + (said.length > 3 ? "…" : "") : ""; }
 const bdDraft = l => bdDrafts(l)[0] || null;
 function bdVariants(f){ const v = [], tx = BD.tx, cur = ((bdAccs(bdConn(P())).find(a => a.id === BD.form.account)) || {}).currency || "USD", past = tx.past || [];
   const pv = (t, i) => ({k:"p" + i, label:(t.same ? L("Вже вели на цей лендинг","Уже вели на этот лендинг") : L("З оголошень акаунта","Из объявлений аккаунта")) + (t.res ? " · " + t.res + L(" рез. за "," рез. по ") + bdM(t.spend / t.res, cur) : t.spend ? " · " + L("витрачено ","потрачено ") + bdM(t.spend, cur) : ""), body:t.body, title:t.title || ""});
@@ -90,7 +120,7 @@ function bdVariants(f){ const v = [], tx = BD.tx, cur = ((bdAccs(bdConn(P())).fi
 const bdTK = b => String(b || "").replace(/\s+/g, " ").trim().slice(0, 200);
 function bdTx(f){ const t = f.bdtx = f.bdtx || {}; t.own = t.own || []; t.del = t.del || []; return t; }
 
-function bdVarSet(v){ const F0 = BD.form; F0.text = v.body; F0.vark = v.k; if (v.title && !F0.headSet) F0.headline = v.title; }
+function bdVarSet(v){ const F0 = BD.form; F0.text = v.body; F0.vark = v.k; F0.base = v.body; if (v.title && !F0.headSet) F0.headline = v.title; }
 function bdHeads(){ const tx = BD.tx, a = [], x = bdLand(tx.land); (tx.past || []).forEach(t => { if (t.title) a.push(t.title); }); ((x || {}).heads || []).filter(h => h.length <= 60).slice(0, 3).forEach(h => a.push(h)); return [...new Set(a)].slice(0, 6); }
 /* Опис посилання — з лендингу сам: короткий опис сторінки або підзаголовок, якщо людина не писала свій. */
 function bdDescAuto(){ const F0 = BD.form, x = bdLand(BD.tx.land); if (!F0 || F0.descSet || (F0.description || "").trim() || !x) return;
@@ -269,7 +299,7 @@ function bdForm(f, p, c){ const F0 = BD.form, accs = bdAccs(c), pages = bdPages(
       <div class="bdvs">${vs.map(v => `<div class="bdvw"><button type="button" class="bdv" data-act="bdVar" data-v="${v.k}" aria-pressed="${F0.vark === v.k && F0.text === v.body ? "true" : "false"}"${dis}><small>${esc(v.label)}</small><span>${esc(v.body.replace(/\s+/g, " ").slice(0, 110))}${v.body.length > 110 ? "…" : ""}</span></button><button type="button" class="bdvx" data-act="bdVarDel" data-v="${v.k}" title="${L("Прибрати варіант","Убрать вариант")}" aria-label="${L("Прибрати варіант","Убрать вариант")}"${dis}>×</button></div>`).join("")}<button type="button" class="bdv bdv--add" data-act="bdVarAdd" aria-pressed="${F0.vark === "new" ? "true" : "false"}"${dis}><small>${L("Свій текст","Свой текст")}</small><span>+ ${L("написати з нуля","написать с нуля")}</span></button></div>
       ${bdTx(f).del.length ? `<p class="sub"><button type="button" class="lnk" data-act="bdVarBack"${dis}>${L("Повернути приховані варіанти","Вернуть скрытые варианты")} (${bdTx(f).del.length})</button></p>` : ""}
       ${loadingTx ? `<p class="sub" role="status">${L("Шукаємо варіанти: тексти минулих оголошень акаунта й зміст лендингу…","Ищем варианты: тексты прошлых объявлений аккаунта и содержание лендинга…")}</p>` : vs.length ? "" : `<p class="sub">${tx.old ? esc(bdDrNote({error:"old"})) : L("Готових варіантів немає: в акаунті ще не було оголошень на цей лендинг, а зі сторінки текст прочитати не вдалося. Напиши свій.","Готовых вариантов нет: в аккаунте еще не было объявлений на этот лендинг, а со страницы текст прочитать не удалось. Напиши свой.")}</p>`}
-      <div class="field w"><label for="bd-text">${L("Спільний текст оголошень","Общий текст объявлений")}</label><textarea id="bd-text" data-bd="text" rows="6"${dis}>${esc(F0.text)}</textarea></div>
+      <div class="field w"><label for="bd-text">${L("Спільний текст оголошень","Общий текст объявлений")}</label><textarea id="bd-text" data-bd="text" rows="6"${dis}>${esc(F0.text)}</textarea>${bdTxFix(dis)}</div>
       <div class="field w"><label for="bd-headline">${L("Заголовок","Заголовок")}</label><input id="bd-headline" data-bd="headline" value="${esc(F0.headline)}" placeholder="${L("можна залишити порожнім","можно оставить пустым")}"${dis}>
         ${heads.length ? `<div class="opts opts--sm">${heads.map(h => chip("bdHead", h, esc(h.length > 46 ? h.slice(0, 45) + "…" : h), F0.headline === h)).join("")}</div>` : ""}</div></div>`;
   /* 3. бюджет */
@@ -368,6 +398,7 @@ async function bdRunAll(){ const f = F(), p = P(), F0 = BD.form, c = bdConn(p); 
     p.campMap = p.campMap || {}; p.campMap[R.campaign_id] = f.id; /* статистика этой кампании попадёт в воронку, даже если название её не содержит */
     /* следующий запуск начнётся с этих же настроек: аккаунт, цель, аудитория, бюджет, текст */
     const snap = {account:F0.account, page:F0.page, pixel:F0.pixel, event:F0.event, countries:F0.countries, lang:F0.lang, advantage:!!F0.advantage, age_min:+F0.age_min || 18, age_max:+F0.age_max || 65, gender:F0.gender, budget, cta:F0.cta};
+    const learnt = bdLearn(F0); if (learnt) setTimeout(() => toast(learnt), 600);
     f.launch = Object.assign({text:F0.text, headline:F0.headline}, snap); p.launch = snap; f.links = F0.links;
     const T0 = BD.tgt ? BD.tgt.mode : ""; BD.open = null; BD.run = null; BD.files = {}; BD.tgt = null; save();
     if (T0) toast(T0 === "ad" ? L("Оголошення додано вимкненими. Перевір їх в Ads Manager.","Объявления добавлены выключенными. Проверь их в Ads Manager.") : L("Групу додано вимкненою. Перевір її в Ads Manager.","Группа добавлена выключенной. Проверь ее в Ads Manager.")); else
@@ -387,6 +418,14 @@ Object.assign(ACT, {
   bdLib(d){ const F0 = BD.form, x = (BD.lib.items || []).find(i => i.key === d.v); if (!F0 || !x) return false; F0.libSet = true;
     if (F0.ads.some(a => a.id === bdLibId(x))) F0.ads = F0.ads.filter(a => a.id !== bdLibId(x)); else bdLibAdd(x); },
   bdLibBad(){ BD.lib.bad = !BD.lib.bad; },
+  bdTxFix(d){ const F0 = BD.form, f = F(), P = TXP(); if (!F0) return false;
+    if (d.v === "short") P.short = !P.short; else if (d.v === "emoji") P.emoji = P.emoji === false; else if (d.v === "money") P.money = P.money === false; else if (d.v === "reviews") P.reviews = P.reviews === false; else if (d.v === "hook") F0.hook = (+F0.hook || 0) + 1;
+    if (["short", "emoji", "money", "reviews"].includes(d.v)) meSave();
+    const v = f ? bdVariants(f).find(x => x.k === (F0.vark === "land2" ? "land2" : "land")) : null;
+    if (v && (d.v === "hook" || d.v === "fresh" || F0.vark === "land" || F0.vark === "land2" || !F0.textSet)) bdVarSet(v);   /* чернетку збираємо заново */
+    else { F0.text = txApply(F0.text, P); F0.textSet = true; }   /* свій текст — правимо як є */
+    if (d.v === "fresh" && !v) toast(L("З лендингу текст не прочитався — перевір посилання на лендинг.","С лендинга текст не прочитался — проверь ссылку на лендинг.")); },
+  bdTxForget(){ ME.tx = {}; meSave(); toast(L("Хіро забув налаштування тексту","Хиро забыл настройки текста")); },
   bdAdv(){ BD.adv = !BD.adv; },
   bdAud(d){ const f = F(), p = P(), v = f && p && BD.form ? bdAuds(f, p).find(a => a.k === d.v) : null; if (!v) return false; bdAudSet(v); },
   bdVar(d){ const f = F(), v = f && BD.form ? bdVariants(f).find(x => x.k === d.v) : null; if (!v) return false; bdVarSet(v); BD.form.textSet = true; },

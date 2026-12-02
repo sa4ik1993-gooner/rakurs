@@ -582,7 +582,7 @@ const meMode = () => /^\d+$/.test(ME.period) ? +ME.period : ME.period || "t";
 let meT = 0;
 function meSave(){ try { localStorage.setItem("heyrow_me", JSON.stringify(ME)); } catch (e) {}
   clearTimeout(meT); meT = setTimeout(() => { try { if (typeof CLOUD !== "undefined" && CLOUD && sb && sb.auth && sb.auth.updateUser) Promise.resolve(sb.auth.updateUser({data:{profile:ME}})).catch(() => {}); } catch (e) {} }, 900); }
-function meLoad(o){ if (!o || typeof o !== "object") return; ["name", "title", "period"].forEach(k => { if (typeof o[k] === "string") ME[k] = o[k]; });
+function meLoad(o){ if (!o || typeof o !== "object") return; ["name", "title", "period"].forEach(k => { if (typeof o[k] === "string") ME[k] = o[k]; }); if (o.tx && typeof o.tx === "object") ME.tx = o.tx;
   try { localStorage.setItem("heyrow_me", JSON.stringify(ME)); } catch (e) {} if (typeof PR !== "undefined" && !PR.touched) PR.mode = meMode(); }
 const isDark = () => { const el = document.documentElement; return el.dataset.theme ? el.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches; };
 /* Подсказка в значке «?»: пояснения не занимают место на экране, открываются наведением или нажатием. */
