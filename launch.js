@@ -5,7 +5,7 @@
    включает человек. Номера созданного хранятся в BD.run: если шаг упал, «Продолжить» начинает с него. */
 const BD = {open:null, form:null, run:null, busy:false, err:"", step:"", files:{}, adv:false, px:{}, pxLast:{}, tx:{}, dr:{state:"", notes:[]}, lib:{key:"", items:null, err:"", bad:false}};
 const BD_EVENTS = () => [["lead",L("Лід (Lead) — заявка на сайті","Лид (Lead) — заявка на сайте")],["reg",L("Реєстрація (CompleteRegistration)","Регистрация (CompleteRegistration)")],["sub",L("Підписка на сайті (Subscribe) — реєстрація на вебінар","Подписка на сайте (Subscribe) — регистрация на вебинар")],["buy",L("Покупка (Purchase)","Покупка (Purchase)")],["lpv",L("Перегляди сторінки — без пікселя","Просмотры страницы — без пикселя")]];
-const BD_CTA = [["LEARN_MORE","Learn more"],["SIGN_UP","Sign up"],["REGISTER_NOW","Register now"],["APPLY_NOW","Apply now"],["GET_OFFER","Get offer"],["SUBSCRIBE","Subscribe"],["CONTACT_US","Contact us"],["SHOP_NOW","Shop now"],["WATCH_MORE","Watch more"]];
+const BD_CTA = [["SEE_DETAILS","Подробнее / See details"],["LEARN_MORE","Learn more"],["SIGN_UP","Sign up"],["REGISTER_NOW","Register now"],["APPLY_NOW","Apply now"],["GET_OFFER","Get offer"],["SUBSCRIBE","Subscribe"],["CONTACT_US","Contact us"],["SHOP_NOW","Shop now"],["WATCH_MORE","Watch more"]];
 const bdLatin = s => String(s || "").split("").map(c => { const l = c.toLowerCase(); return TRL[l] !== undefined ? (c === l ? TRL[l] : TRL[l].charAt(0).toUpperCase() + TRL[l].slice(1)) : c; }).join("").replace(/[^A-Za-z0-9_.\-]+/g, "_").replace(/_+/g, "_").replace(/^_|_$/g, "").slice(0, 120);
 /* Завтра 00:40 по Киеву → момент времени. Смещение Киева берём из часов браузера, поэтому летнее время учтено само. */
 function bdKyivOffset(ms){ const p = {}; new Intl.DateTimeFormat("en-GB", {timeZone:"Europe/Kyiv", hourCycle:"h23", year:"numeric", month:"2-digit", day:"2-digit", hour:"2-digit", minute:"2-digit"}).formatToParts(new Date(ms)).forEach(x => p[x.type] = x.value);
@@ -269,7 +269,7 @@ function bdInit(f, p){ const date = bdTomorrow(), c = bdConn(p), last = f.launch
     pixel:last.pixel || (c && c.pixel ? c.pixel.id : ""), pixelSet:!!last.pixel, event:last.event || "lead", eventSet:!!last.event,
     name:bdName(f, p, date), budget:last.budget || (daily >= 5 ? daily : 20), link:bdUrl((f.lands[0] || {}).url), utm:u.v,
     countries:"UA", lang:"", advantage:true, age_min:18, age_max:65, gender:"", aud:"",
-    adset:"", goal:"", chg:[], date, time:"00:40", text:(f.launch || {}).text || "", vark:(f.launch || {}).text ? "last" : "", textSet:false, headline:(f.launch || {}).headline || "", headSet:false, description:"", cta:last.cta || "LEARN_MORE", links:f.links || "",
+    adset:"", goal:"", chg:[], date, time:"00:40", text:(f.launch || {}).text || "", vark:(f.launch || {}).text ? "last" : "", textSet:false, headline:(f.launch || {}).headline || "", headSet:false, description:"", cta:last.cta || "SEE_DETAILS", links:f.links || "",
     ads:f.crs.filter(x => x.path || x.drive).map(x => ({id:x.id, on:true, name:bdLatin(x.slug || x.name), pk:bdPairKey(x.name || x.slug), type:x.type === "img" ? "img" : "video", text:x.text || "", auto:"", own:!!(x.text || "").trim(),
       src:x.drive ? {t:"drive", id:x.drive, fname:x.name || "", key:"d:" + x.drive, w:x.w || 0, h:x.h || 0} : {t:"store", path:x.path, fname:x.name || "", key:"s:" + x.path},
       story:x.sdrive ? {t:"drive", id:x.sdrive, fname:"", key:"d:" + x.sdrive, w:x.sw || 0, h:x.sh || 0} : null, solo:!x.sdrive && x.w && x.h ? x.h / x.w > 1.4 : false}))};
