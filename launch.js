@@ -95,6 +95,11 @@ function bdDrafts(l){ const x = bdLand(l); if (!x) return []; const P = TXP(), F
   const hook = [x.heads[1], x.desc, head, ...leads].find(t => t && t.length <= 140 && t !== lead && txOk(t, P)) || "", b2 = bl.slice(bl.length > 5 ? 4 : 0, (bl.length > 5 ? 4 : 0) + 3);
   if (hook && b2.length) out.push({k:"land2", label:L("Коротка чернетка з лендингу","Короткий черновик с лендинга"), body:txApply([hook, b2.map(b => "— " + b).join("\n"), cta].filter(Boolean).join("\n\n"), P), title:(x.heads.find(t => t !== head && t.length <= 60) || (head.length <= 90 ? head : ""))});
   return out; }
+/* Ще тексти для Meta: людина бачить, править, прибирає; додає з карток «+». */
+function bdExtraBlock(dis){ const F0 = BD.form, ex = F0.extra || [], n = bdAllTexts(F0).length;
+  return `<div class="field w bdex"><label>${L("Ще тексти для Meta","Еще тексты для Meta")} <small class="sub">· ${L("усього ","всего ")}${n} ${L("з 5 — Meta сама покаже кожному той, що спрацює краще","из 5 — Meta сама покажет каждому тот, что сработает лучше")}</small></label>
+    ${ex.map((t, i) => `<div class="bdexr"><textarea rows="3" data-bd="extra:${i}" aria-label="${L("Текст ","Текст ")}${i + 2}"${dis}>${esc(t)}</textarea><button type="button" class="bdvx" data-act="bdExtraDel" data-i="${i}" aria-label="${L("Прибрати текст","Убрать текст")}"${dis}>×</button></div>`).join("")}
+    ${n < 5 ? `<span class="sub"><button type="button" class="lnk" data-act="bdExtraAdd"${dis}>+ ${L("свій текст","свой текст")}</button> · ${L("або «+» на картці варіанта вгорі","или «+» на карточке варианта вверху")}</span>` : ""}</div>`; }
 /* Кнопки правок під текстом + що Хіро вже знає про смак людини. */
 function bdTxFix(dis){ const P = TXP(), c = (v, on, t) => `<button type="button" class="opt" data-act="bdTxFix" data-v="${v}" aria-pressed="${on ? "true" : "false"}"${dis}>${t}</button>`;
   const known = [P.short && L("коротко","коротко"), P.emoji === false && L("без емодзі","без эмодзи"), P.money === false && L("без сум доходу","без сумм дохода"), P.reviews === false && L("без відгуків у пунктах","без отзывов в пунктах"), P.ban.length && L("не пропоную ","не предлагаю ") + P.ban.length + L(" рядк."," строк.")].filter(Boolean);
@@ -130,7 +135,10 @@ function bdAdTexts(){ const F0 = BD.form, past = BD.tx.past || []; if (!F0) retu
   F0.ads.forEach(a => { if (a.own || a.noauto) return; const fam = bdFam(a.name), t = fam ? past.find(x => (x.names || []).some(n => bdFam(n) === fam)) : null; a.text = t ? t.body : ""; a.auto = t ? ((t.names || []).find(n => bdFam(n) === fam) || "") : ""; }); }
 function bdTextAuto(){ const F0 = BD.form, f = F(); if (!F0 || !f) return; const vs = bdVariants(f);
   if (!F0.textSet && (!F0.text.trim() || (F0.vark && F0.vark !== "last")) && vs.length) bdVarSet(vs[0]);
+  /* C31: Meta бере до 5 текстів і сама показує кожному кращий. Хіро сам додає ще 2 різні варіанти — разом 3. */
+  if (!F0.extraSet) F0.extra = vs.map(v => v.body).filter(b => b.trim() && b.trim() !== F0.text.trim()).slice(0, 2);
   bdAdTexts(); bdDescAuto(); }
+const bdAllTexts = F0 => [...new Set([F0.text, ...(F0.extra || [])].map(t => String(t || "").trim()).filter(Boolean))].slice(0, 5);
 const bdAdText = (a, F0) => (a.text || "").trim() || (F0.text || "").trim();
 
 /* ---------- креативы: ссылки на Google Диск или файлы с компьютера; «лента + сторис» собираются в одно объявление ---------- */
@@ -296,10 +304,11 @@ function bdForm(f, p, c){ const F0 = BD.form, accs = bdAccs(c), pages = bdPages(
   /* 2. текст */
   const vs = bdVariants(f), heads = bdHeads(), loadingTx = tx.past === null || tx.land === null;
   const s2 = `<div class="bdq"><b class="bdn">2 · ${L("Текст і заголовок","Текст и заголовок")}</b>
-      <div class="bdvs">${vs.map(v => `<div class="bdvw"><button type="button" class="bdv" data-act="bdVar" data-v="${v.k}" aria-pressed="${F0.vark === v.k && F0.text === v.body ? "true" : "false"}"${dis}><small>${esc(v.label)}</small><span>${esc(v.body.replace(/\s+/g, " ").slice(0, 110))}${v.body.length > 110 ? "…" : ""}</span></button><button type="button" class="bdvx" data-act="bdVarDel" data-v="${v.k}" title="${L("Прибрати варіант","Убрать вариант")}" aria-label="${L("Прибрати варіант","Убрать вариант")}"${dis}>×</button></div>`).join("")}<button type="button" class="bdv bdv--add" data-act="bdVarAdd" aria-pressed="${F0.vark === "new" ? "true" : "false"}"${dis}><small>${L("Свій текст","Свой текст")}</small><span>+ ${L("написати з нуля","написать с нуля")}</span></button></div>
+      <div class="bdvs">${vs.map(v => `<div class="bdvw"><button type="button" class="bdv" data-act="bdVar" data-v="${v.k}" aria-pressed="${F0.vark === v.k && F0.text === v.body ? "true" : "false"}"${dis}><small>${esc(v.label)}${(F0.extra || []).includes(v.body) ? " · " + L("у наборі","в наборе") : ""}</small><span>${esc(v.body.replace(/\s+/g, " ").slice(0, 110))}${v.body.length > 110 ? "…" : ""}</span></button>${F0.text === v.body || (F0.extra || []).includes(v.body) || bdAllTexts(F0).length >= 5 ? "" : `<button type="button" class="bdvx bdvx--add" data-act="bdVarExtra" data-v="${v.k}" title="${L("Додати в набір текстів","Добавить в набор текстов")}" aria-label="${L("Додати в набір текстів","Добавить в набор текстов")}"${dis}>+</button>`}<button type="button" class="bdvx" data-act="bdVarDel" data-v="${v.k}" title="${L("Прибрати варіант","Убрать вариант")}" aria-label="${L("Прибрати варіант","Убрать вариант")}"${dis}>×</button></div>`).join("")}<button type="button" class="bdv bdv--add" data-act="bdVarAdd" aria-pressed="${F0.vark === "new" ? "true" : "false"}"${dis}><small>${L("Свій текст","Свой текст")}</small><span>+ ${L("написати з нуля","написать с нуля")}</span></button></div>
       ${bdTx(f).del.length ? `<p class="sub"><button type="button" class="lnk" data-act="bdVarBack"${dis}>${L("Повернути приховані варіанти","Вернуть скрытые варианты")} (${bdTx(f).del.length})</button></p>` : ""}
       ${loadingTx ? `<p class="sub" role="status">${L("Шукаємо варіанти: тексти минулих оголошень акаунта й зміст лендингу…","Ищем варианты: тексты прошлых объявлений аккаунта и содержание лендинга…")}</p>` : vs.length ? "" : `<p class="sub">${tx.old ? esc(bdDrNote({error:"old"})) : L("Готових варіантів немає: в акаунті ще не було оголошень на цей лендинг, а зі сторінки текст прочитати не вдалося. Напиши свій.","Готовых вариантов нет: в аккаунте еще не было объявлений на этот лендинг, а со страницы текст прочитать не удалось. Напиши свой.")}</p>`}
       <div class="field w"><label for="bd-text">${L("Спільний текст оголошень","Общий текст объявлений")}</label><textarea id="bd-text" data-bd="text" rows="6"${dis}>${esc(F0.text)}</textarea>${bdTxFix(dis)}</div>
+      ${bdExtraBlock(dis)}
       <div class="field w"><label for="bd-headline">${L("Заголовок","Заголовок")}</label><input id="bd-headline" data-bd="headline" value="${esc(F0.headline)}" placeholder="${L("можна залишити порожнім","можно оставить пустым")}"${dis}>
         ${heads.length ? `<div class="opts opts--sm">${heads.map(h => chip("bdHead", h, esc(h.length > 46 ? h.slice(0, 45) + "…" : h), F0.headline === h)).join("")}</div>` : ""}</div></div>`;
   /* 3. бюджет */
@@ -390,10 +399,12 @@ async function bdRunAll(){ const f = F(), p = P(), F0 = BD.form, c = bdConn(p); 
       countries:F0.countries.toUpperCase().split(/[^A-Z]+/).filter(x => x.length === 2), locales:F0.lang ? [+F0.lang] : [], advantage:F0.advantage, age_min:+F0.age_min, age_max:+F0.age_max, gender:F0.gender}, L("Створюємо групу оголошень…","Создаем группу объявлений…"))).id;
     for (const a of on) { const x = R.ads[a.id] = R.ads[a.id] || {}; if (x.ad_id) continue; await bdUp(a, "", x, true); if (a.story) await bdUp(a, "s", x, true); }
     for (const a of on) { const x = R.ads[a.id]; if (x.ad_id) continue; await bdUp(a, "", x); if (a.story) await bdUp(a, "s", x);
-      const r = await bdStep({action:"b_ad", adset_id:R.adset_id, name:a.name, text:bdAdText(a, F0), headline:F0.headline, description:F0.description, cta:F0.cta, link:bdUrl(F0.link), url_tags:utmClean(F0.utm),
+      const r = await bdStep({action:"b_ad", adset_id:R.adset_id, name:a.name, text:bdAdText(a, F0), texts:a.own && (a.text || "").trim() ? [] : bdAllTexts(F0), headline:F0.headline, description:F0.description, cta:F0.cta, link:bdUrl(F0.link), url_tags:utmClean(F0.utm),
         image_hash:x.hash, video_id:x.picture ? x.video_id : undefined, picture:x.picture, story_video_id:a.story && x.s_picture ? x.s_video_id : undefined, story_image_hash:a.story && a.type === "img" ? x.s_hash : undefined, story_picture:x.s_picture, creative_id:x.creative_id}, L("Створюємо оголошення ","Создаем объявление ") + a.name);
-      x.creative_id = r.creative_id; x.ad_id = r.id; if (a.story && !r.pac) { R.nopac = (R.nopac || 0) + 1; if (r.pac_error) { R.pacErr = r.pac_error; console.warn("b_ad pair", a.name, r.pac_error); } } }
-    const note = R.nopac ? L("без версії для сторіс: ","без версии для сторис: ") + R.nopac + (R.pacErr ? L(" · Meta: "," · Meta: ") + R.pacErr.slice(0, 160) : "") : "";
+      x.creative_id = r.creative_id; x.ad_id = r.id; if (r.texts > 1 && !r.mto) { R.nomto = (R.nomto || 0) + 1; if (r.mto_error) R.mtoErr = r.mto_error; }
+      if (a.story && !r.pac) { R.nopac = (R.nopac || 0) + 1; if (r.pac_error) { R.pacErr = r.pac_error; console.warn("b_ad pair", a.name, r.pac_error); } } }
+    const note = [R.nopac ? L("без версії для сторіс: ","без версии для сторис: ") + R.nopac + (R.pacErr ? L(" · Meta: "," · Meta: ") + R.pacErr.slice(0, 160) : "") : "",
+      R.nomto ? L("з одним текстом замість кількох: ","с одним текстом вместо нескольких: ") + R.nomto + (R.mtoErr ? " · Meta: " + R.mtoErr.slice(0, 120) : "") : ""].filter(Boolean).join("; ");
     f.builds = f.builds || []; f.builds.unshift({at:new Date().toISOString(), goal:F0.goal || "", chg:F0.chg || [], name:R.name || name, account:F0.account, account_name:(bdAccs(c).find(a => a.id === F0.account) || {}).name || "", campaign_id:R.campaign_id, adset_id:R.adset_id, start, note, ads:on.map(a => ({name:a.name, id:R.ads[a.id].ad_id}))});
     p.campMap = p.campMap || {}; p.campMap[R.campaign_id] = f.id; /* статистика этой кампании попадёт в воронку, даже если название её не содержит */
     /* следующий запуск начнётся с этих же настроек: аккаунт, цель, аудитория, бюджет, текст */
@@ -424,7 +435,11 @@ Object.assign(ACT, {
     const v = f ? bdVariants(f).find(x => x.k === (F0.vark === "land2" ? "land2" : "land")) : null;
     if (v && (d.v === "hook" || d.v === "fresh" || F0.vark === "land" || F0.vark === "land2" || !F0.textSet)) bdVarSet(v);   /* чернетку збираємо заново */
     else { F0.text = txApply(F0.text, P); F0.textSet = true; }   /* свій текст — правимо як є */
+    F0.extra = (F0.extra || []).map(t => txApply(t, P)).filter(Boolean);
     if (d.v === "fresh" && !v) toast(L("З лендингу текст не прочитався — перевір посилання на лендинг.","С лендинга текст не прочитался — проверь ссылку на лендинг.")); },
+  bdVarExtra(d){ const f = F(), F0 = BD.form, v = f && F0 ? bdVariants(f).find(x => x.k === d.v) : null; if (!v || bdAllTexts(F0).length >= 5) return false; F0.extra = [...(F0.extra || []), v.body]; F0.extraSet = true; },
+  bdExtraDel(d){ const F0 = BD.form; if (!F0) return false; F0.extra = (F0.extra || []).filter((_, i) => i !== +d.i); F0.extraSet = true; },
+  bdExtraAdd(){ const F0 = BD.form; if (!F0 || bdAllTexts(F0).length >= 5) return false; F0.extra = [...(F0.extra || []), ""]; F0.extraSet = true; setTimeout(() => { const el = document.querySelector(`[data-bd="extra:${F0.extra.length - 1}"]`); if (el) el.focus(); }, 30); },
   bdTxForget(){ ME.tx = {}; meSave(); toast(L("Хіро забув налаштування тексту","Хиро забыл настройки текста")); },
   bdAdv(){ BD.adv = !BD.adv; },
   bdAud(d){ const f = F(), p = P(), v = f && p && BD.form ? bdAuds(f, p).find(a => a.k === d.v) : null; if (!v) return false; bdAudSet(v); },
@@ -452,6 +467,7 @@ function bdTextEdit(val){ const F0 = BD.form, f = F(); F0.textSet = true; if (!f
   if (!o) { if (!val.trim()) return; o = {k:"o" + uid(), body:"", title:F0.headline || ""}; t.own.unshift(o); F0.vark = o.k; }
   o.body = val; }
 document.addEventListener("input", e => { const t = e.target; if (!t.dataset || !t.dataset.bd || !BD.form) return; const k = t.dataset.bd;
+  if (k.indexOf("extra:") === 0) { const i = +k.slice(6); if (BD.form.extra && i < BD.form.extra.length) { BD.form.extra[i] = t.value; BD.form.extraSet = true; } return; }
   if (k.indexOf("ad:") === 0) { const [, id, fk] = k.split(":"), a = BD.form.ads.find(x => x.id === id); if (a && fk !== "on") a[fk] = t.value; return; }
   if (t.type !== "checkbox" && t.tagName !== "SELECT") { BD.form[k] = t.value; if (k === "text") bdTextEdit(t.value); if (k === "headline") BD.form.headSet = true; if (k === "description") BD.form.descSet = true; } });
 document.addEventListener("change", e => { const t = e.target; if (!t.dataset || !BD.form) return;
