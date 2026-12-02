@@ -168,7 +168,8 @@ function bdTextAuto(){ const F0 = BD.form, f = F(); if (!F0 || !f) return; const
   if (!F0.extraSet) F0.extra = vs.map(v => v.body).filter(b => b.trim() && b.trim() !== F0.text.trim()).slice(0, 2);
   bdAdTexts(); bdDescAuto(); }
 const bdAllTexts = F0 => [...new Set([F0.text, ...(F0.extra || [])].map(t => String(t || "").trim()).filter(Boolean))].slice(0, 5);
-const bdAdText = (a, F0) => (a.text || "").trim() || (F0.text || "").trim();
+/* C37: свій текст оголошення — головний; далі — загальний, якщо людина його обрала чи правила (textSet); текст минулого оголошення з тим самим креативом — лише коли загальний не чіпали (Дмитрій, 02.12.2026: у копію пішов старий текст замість затвердженого). */
+const bdAdText = (a, F0) => a.own && (a.text || "").trim() ? a.text.trim() : F0.textSet && (F0.text || "").trim() ? F0.text.trim() : (a.text || "").trim() || (F0.text || "").trim();
 
 /* ---------- креативы: ссылки на Google Диск или файлы с компьютера; «лента + сторис» собираются в одно объявление ---------- */
 function bdAddMedia(items){ const F0 = BD.form; let n = 0;
@@ -437,7 +438,7 @@ async function bdRunAll(){ const f = F(), p = P(), F0 = BD.form, c = bdConn(p); 
     for (const a of on) { const x = R.ads[a.id] = R.ads[a.id] || {}; if (x.ad_id) continue; await bdUp(a, "", x, true); if (a.story) await bdUp(a, "s", x, true); }
     for (const a of on) { const x = R.ads[a.id]; if (x.ad_id) continue; await bdUp(a, "", x); if (a.story) await bdUp(a, "s", x); x.ids = x.ids || {};
      for (const g of G) { if (x.ids[g.k]) continue; const fresh = !x.creative_id;   /* те саме оголошення в кожній групі; креатив Meta створює раз і перевикористовує */
-      const r = await bdStep({action:"b_ad", adset_id:R.sets[g.k], name:a.name, text:bdAdText(a, F0), texts:a.own && (a.text || "").trim() ? [] : bdAllTexts(F0), headline:F0.headline, description:F0.description, cta:F0.cta, link:bdUrl(F0.link), url_tags:utmClean(F0.utm),
+      const r = await bdStep({action:"b_ad", adset_id:R.sets[g.k], name:a.name, text:bdAdText(a, F0), texts:bdAdText(a, F0) !== (F0.text || "").trim() ? [] : bdAllTexts(F0),   /* окремий текст оголошення — без набору спільних, інакше Meta отримує два різні тексти */ headline:F0.headline, description:F0.description, cta:F0.cta, link:bdUrl(F0.link), url_tags:utmClean(F0.utm),
         image_hash:x.hash, video_id:x.picture ? x.video_id : undefined, picture:x.picture, story_video_id:a.story && x.s_picture ? x.s_video_id : undefined, story_image_hash:a.story && a.type === "img" ? x.s_hash : undefined, story_picture:x.s_picture, creative_id:x.creative_id}, L("Створюємо оголошення ","Создаем объявление ") + a.name);
       x.creative_id = r.creative_id; x.ids[g.k] = r.id; if (!fresh) continue; if (r.texts > 1 && !r.mto) { R.nomto = (R.nomto || 0) + 1; if (r.mto_error) R.mtoErr = r.mto_error; }
       if (a.story && !r.pac) { R.nopac = (R.nopac || 0) + 1; if (r.pac_error) { R.pacErr = r.pac_error; console.warn("b_ad pair", a.name, r.pac_error); } } }
