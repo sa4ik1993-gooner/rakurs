@@ -380,7 +380,7 @@ function fGoalsCard(f, p, ge){ const hasDec = typeof decCalc === "function", x =
      Здесь — только три ориентира (цель лида, ROAS, план оплат) и предупреждения; пути, выводы и правка — во вкладке «Декомпозиція». */
   const kk = [[L("Ціль ліда","Цель лида"), decMoney(x.cap)], ["ROAS " + L("план","план"), typeof decRoas === "function" && x.share ? decRoasT(decRoas(x.share * 100)) + "×" : "—"], [L("План оплат на місяць","План оплат в месяц"), num(t.pay)]];
   void plan; void rows;
-  return `<div class="panel">${head}<div class="kpis kpis--3">${kk.map(k => `<div class="kpi"><small>${k[0]}</small><strong>${k[1]}</strong></div>`).join("")}</div>${geList(ge)}</div>`; }
+  return `<div class="panel">${head}<div class="kpis kpis--3">${kk.map(k => `<div class="kpi"><small>${k[0]}</small><strong>${k[1]}</strong></div>`).join("")}</div>${(g2 => g2.length ? geList(g2) : "")((ge || []).filter(c => c[0] !== "good"))}</div>`; } /* «Економіка сходиться · окупність 3,1» повторяет ROAS — показываем только предупреждения */
 function vFunnel(f, p){
   const ch = fChain(f,p), t = W.ftab, hasConn = Object.values(p.conn).some(Boolean);
   const ready = [[L("Офер і ціна","Оффер и цена"),ch[0][2]],[L("ЦА: хоча б один сегмент","ЦА: хотя бы один сегмент"),ch[1][2]],[L("Лендинг","Лендинг"),ch[2][2]],[L("Креативи: від трьох","Креативы: от трех"),ch[3][2]],[L("Цілі воронки","Цели воронки"),ch[4][2]],[L("Кабінети позначено до підключення","Кабинеты отмечены к подключению"),hasConn]];
