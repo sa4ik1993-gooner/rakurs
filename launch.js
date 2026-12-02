@@ -339,7 +339,7 @@ function bdForm(f, p, c){ const F0 = BD.form, accs = bdAccs(c), pages = bdPages(
         ${heads.length ? `<div class="opts opts--sm">${heads.map(h => chip("bdHead", h, esc(h.length > 46 ? h.slice(0, 45) + "…" : h), F0.headline === h)).join("")}</div>` : ""}</div></div>`;
   /* 3. бюджет */
   const plan = Math.round(fT(f, p).bud / 30), accB = ((lastPx || {}).set || {}).budget, buds = [...new Set([20, 50, 100, plan >= 5 ? plan : 0, accB >= 1 ? Math.round(accB) : 0].filter(Boolean))].sort((x, y) => x - y);
-  const s3 = `<div class="bdq"><b class="bdn">3 · ${L("Бюджет на день, ","Бюджет в день, ")}${esc(cur)}${grs.length > 1 ? L(" — на всю кампанію"," — на всю кампанию") : ""}</b>
+  const s3 = `<div class="bdq"><b class="bdn">3 · ${L("Бюджет на день, ","Бюджет в день, ")}${esc(cur)}${bdGroups(f, p).length > 1 ? L(" — на всю кампанію"," — на всю кампанию") : ""}</b>
       <div class="row"><input id="bd-budget" data-bd="budget" class="bdbud" value="${esc(F0.budget)}" inputmode="decimal" aria-label="${L("Бюджет на день","Бюджет в день")}"${dis}>
         <div class="opts opts--sm">${buds.map(b => chip("bdBud", b, bdM(b, cur) + (b === plan ? L(" · план воронки"," · план воронки") : b === Math.round(accB || 0) ? L(" · як в акаунті"," · как в аккаунте") : ""), +F0.budget === b)).join("")}</div></div></div>`;
   /* сводка: что платформа поставила сама */
