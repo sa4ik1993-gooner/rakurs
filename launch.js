@@ -48,8 +48,28 @@ function bdAuds(f, p){ const a = [], seen = {}, F0 = BD.form, acc = ((BD.pxLast[
   if (acc && acc.countries && acc.countries.length) mk("acc", L("Як в останній групі акаунта","Как в последней группе аккаунта"), {countries:acc.countries.join(", "), lang:(acc.locales || []).includes(52) ? "52" : "", advantage:!!acc.advantage, age_min:acc.age_min || 18, age_max:acc.age_max || 65, gender:acc.gender || ""});
   if (g) mk("geo", L("Гео проєкту","Гео проекта"), {countries:g, lang:"", advantage:true});
   mk("ua", L("Україна","Украина"), {countries:"UA", lang:"", advantage:true});
+  BD_REG().forEach(r => mk(r[0], L("Україномовні: ","Украиноязычные: ") + r[1], {countries:r[2], lang:"52", advantage:false, age_min:18, age_max:65, gender:""}));
   mk("uaeu", L("Україномовні в Європі","Украиноязычные в Европе"), {countries:BD_EUROPE, lang:"52", advantage:false, age_min:18, age_max:65, gender:""});
   return a; }
+/* Регіони Європи — окремі гіпотези, які не перетинаються: так групи не конкурують між собою за тих самих людей. */
+const BD_REG = () => [["pcs", L("Польща, Чехія, Словаччина","Польша, Чехия, Словакия"), "PL, CZ, SK"], ["west", L("Західна Європа","Западная Европа"), "DE, AT, CH, NL, BE, FR, IE"],
+  ["north", L("Північ і Балтія","Север и Балтия"), "SE, FI, DK, NO, LT, LV, EE"], ["south", L("Південь Європи","Юг Европы"), "ES, IT, PT, GR"], ["east", L("Угорщина, Румунія, Болгарія","Венгрия, Румыния, Болгария"), "HU, RO, BG"]];
+/* C32. Кампанія — кілька груп з різними аудиторіями, бюджет порівну (ABO): видно, яка аудиторія працює. Скільки груп — рахує Хіро:
+   група має отримувати щонайменше 2 цілі ліда на день (≈ 8 лідів за 4 дні — є що порівнювати), але не менше 5 на день; груп — не більше, ніж
+   бюджет це тягне, ніж є гіпотез аудиторій, що не перетинаються, і не більше 10. Порядок гіпотез: перевірене в акаунті/воронці → гео проєкту → регіони Європи → Україна → уся Європа. */
+const BD_GMIN = 5, BD_GMAX = 10;
+const bdGroupMin = (f, p) => Math.max(BD_GMIN, Math.round(2 * ((f && p && fT(f, p).cap) || 0) * 100) / 100);
+const bdCset = s => new Set(String(s.countries || "").toUpperCase().split(/[^A-Z]+/).filter(x => x.length === 2));
+const bdOverlap = (a, b) => { const A = bdCset(a), B = bdCset(b), lang = !a.lang || !b.lang || String(a.lang) === String(b.lang); return lang && [...A].some(c => B.has(c)); };
+function bdGroupPlan(f, p){ const F0 = BD.form, auds = bdAuds(f, p), bud = +String(F0.budget).replace(",", ".") || 0, min = bdGroupMin(f, p);
+  const order = ["last", "acc", "plast", "geo", "pcs", "west", "north", "south", "east", "ua", "uaeu"], cands = order.map(k => auds.find(a => a.k === k)).filter(Boolean);
+  const free = []; cands.forEach(c => { if (!free.some(x => bdOverlap(x.s, c.s))) free.push(c); });
+  const byBud = Math.max(1, Math.floor(bud / min)), n = Math.max(1, Math.min(byBud, free.length, BD_GMAX));
+  return {keys:free.slice(0, n).map(a => a.k), n, byBud, hyp:free.length, min}; }
+function bdGroups(f, p){ const F0 = BD.form, auds = bdAuds(f, p); if ((BD.run || {}).fixed) return [];   /* додаємо оголошення в наявну групу */
+  if (!F0.gset) F0.gsel = bdGroupPlan(f, p).keys;
+  return auds.filter(a => (F0.gsel || []).includes(a.k)); }
+const bdGroupBud = (F0, n) => n ? Math.floor((+String(F0.budget).replace(",", ".") || 0) / n * 100) / 100 : 0;
 function bdAudSet(v){ const F0 = BD.form, s = v.s; F0.countries = s.countries; F0.lang = String(s.lang || ""); F0.advantage = !!s.advantage; F0.age_min = s.age_min || 18; F0.age_max = s.age_max || 65; F0.gender = s.gender || ""; F0.aud = v.k; }
 
 /* ---------- тексты: варианты из прошлых объявлений аккаунта и с лендинга ---------- */
@@ -313,23 +333,24 @@ function bdForm(f, p, c){ const F0 = BD.form, accs = bdAccs(c), pages = bdPages(
         ${heads.length ? `<div class="opts opts--sm">${heads.map(h => chip("bdHead", h, esc(h.length > 46 ? h.slice(0, 45) + "…" : h), F0.headline === h)).join("")}</div>` : ""}</div></div>`;
   /* 3. бюджет */
   const plan = Math.round(fT(f, p).bud / 30), accB = ((lastPx || {}).set || {}).budget, buds = [...new Set([20, 50, 100, plan >= 5 ? plan : 0, accB >= 1 ? Math.round(accB) : 0].filter(Boolean))].sort((x, y) => x - y);
-  const s3 = `<div class="bdq"><b class="bdn">3 · ${L("Бюджет на день, ","Бюджет в день, ")}${esc(cur)}</b>
+  const s3 = `<div class="bdq"><b class="bdn">3 · ${L("Бюджет на день, ","Бюджет в день, ")}${esc(cur)}${grs.length > 1 ? L(" — на всю кампанію"," — на всю кампанию") : ""}</b>
       <div class="row"><input id="bd-budget" data-bd="budget" class="bdbud" value="${esc(F0.budget)}" inputmode="decimal" aria-label="${L("Бюджет на день","Бюджет в день")}"${dis}>
         <div class="opts opts--sm">${buds.map(b => chip("bdBud", b, bdM(b, cur) + (b === plan ? L(" · план воронки"," · план воронки") : b === Math.round(accB || 0) ? L(" · як в акаунті"," · как в аккаунте") : ""), +F0.budget === b)).join("")}</div></div></div>`;
   /* сводка: что платформа поставила сама */
   const u = utmLvl(p, f), utmWho = utmClean(F0.utm) !== u.v ? L("свої для цього запуску","свои для этого запуска") : {f:L("шаблон воронки","шаблон воронки"), p:L("шаблон проєкту","шаблон проекта"), co:L("шаблон компанії","шаблон компании"), std:L("рекомендовані","рекомендуемые")}[u.from];
   const evName = (BD_EVENTS().find(e => e[0] === F0.event) || ["", F0.event])[1].split(" — ")[0], pxName = px === "load" ? L("шукаємо…","ищем…") : ((pxs.find(x => x.id === F0.pixel) || {}).name || (F0.pixel ? F0.pixel : L("без пікселя","без пикселя")));
-  const auds = bdAuds(f, p);
+  const auds = bdAuds(f, p), grs = bdGroups(f, p);
   const sum = `<div class="bdsum"><div class="row sp"><span class="tag">${L("Решту платформа поставила сама","Остальное платформа поставила сама")}</span><button type="button" class="btn btn--sm" data-act="bdAdv"${dis}>${BD.adv ? L("Згорнути налаштування","Свернуть настройки") : L("Змінити налаштування","Изменить настройки")}</button></div>
       <dl class="kv">
-        <dt>${L("Кому показуємо","Кому показываем")}</dt><dd>${esc(bdAudText(F0))}</dd>
+        <dt>${L("Кому показуємо","Кому показываем")}</dt><dd>${grs.length > 1 ? grs.length + L(" групи: "," группы: ") + grs.map(g => esc(g.label)).join(" · ") + `<small class="sub"> — ${L("по ","по ")}${bdM(bdGroupBud(F0, grs.length), cur)}${L(" на день кожна"," в день каждая")}</small>` : esc(bdAudText(F0))}</dd>
         <dt>${L("Ціль","Цель")}</dt><dd>${esc(evName)}${F0.event === "lpv" ? "" : " · " + L("піксель ","пиксель ") + esc(pxName)}${lastPx && F0.pixel === lastPx.id ? `<small class="sub"> — ${L("як в останній кампанії акаунта","как в последней кампании аккаунта")}</small>` : ""}</dd>
         <dt>${L("Від імені","От имени")}</dt><dd>${esc((pages.find(x => x.id === F0.page) || {}).name || "—")}</dd>
         <dt>${L("Старт","Старт")}</dt><dd>${whenT} ${L("за Києвом, усе вимкнене","по Киеву, все выключено")}</dd>
         <dt>${L("Мітки UTM","Метки UTM")}</dt><dd>${utmWho}</dd>
         <dt>${L("Назва","Название")}</dt><dd class="nm">${esc(name || "—")}</dd>
       </dl>
-      ${auds.length > 1 ? `<div class="opts opts--sm">${auds.map(a => chip("bdAud", a.k, esc(a.label), F0.aud === a.k, ` title="${esc(bdAudText(a.s))}"`)).join("")}</div>` : ""}</div>`;
+      ${auds.length > 1 && !(BD.run || {}).fixed ? `<div class="bdgrp"><span class="sub">${L("Групи оголошень — кожна зі своєю аудиторією:","Группы объявлений — каждая со своей аудиторией:")}</span><div class="opts opts--sm">${auds.map(a => chip("bdGrp", a.k, esc(a.label), (F0.gsel || []).includes(a.k), ` title="${esc(bdAudText(a.s))}"`)).join("")}</div>
+        <span class="sub">${grs.length > 1 ? L("Хіро ділить бюджет порівну між групами й не дає Meta перекидати гроші (ABO) — за 3–4 дні видно, яка аудиторія приносить дешевший лід; слабку групу вимкнемо, сильну — масштабуємо.","Хиро делит бюджет поровну между группами и не дает Meta перекидывать деньги (ABO) — за 3–4 дня видно, какая аудитория приносит более дешевый лид; слабую группу выключим, сильную — масштабируем.") : L("Одна група. Познач ще аудиторії — Хіро розділить бюджет і порівняє їх.","Одна группа. Отметь еще аудитории — Хиро разделит бюджет и сравнит их.")}${(() => { const g = bdGroupPlan(f, p); return " " + L("Хіро порахував: на групу треба від ","Хиро посчитал: на группу нужно от ") + bdM(g.min, cur) + L(" на день (2 цілі ліда), бюджет тягне ",""+" в день (2 цели лида), бюджет тянет ") + g.byBud + L(", гіпотез аудиторій без перетину — ",", гипотез аудиторий без пересечения — ") + g.hyp + " → " + g.n + "."; })()}${grs.length > 1 && bdGroupBud(F0, grs.length) < bdGroupMin(f, p) ? " ⚠️ " + L("Зараз по ","Сейчас по ") + bdM(bdGroupBud(F0, grs.length), cur) + L(" на групу — замало, щоб порівняти. Додай бюджет або прибери групу."," на группу — мало, чтобы сравнить. Добавь бюджет или убери группу.") : ""}${(() => { const sel = bdAuds(f, p).filter(a => (F0.gsel || []).includes(a.k)), ov = sel.some((a, i) => sel.some((b, j) => j > i && bdOverlap(a.s, b.s))); return ov ? " ⚠️ " + L("Деякі групи перетинаються за країнами — вони конкуруватимуть між собою.","Некоторые группы пересекаются по странам — они будут конкурировать между собой.") : ""; })()}</span></div>` : ""}</div>`;
   /* все настройки — по кнопке */
   const adv = !BD.adv ? "" : `<div class="form">
       <div class="field"><label for="bd-page">${L("Сторінка","Страница")}</label><select id="bd-page" data-bd="page"${dis}>${pages.length ? "" : `<option value="">—</option>`}${pages.map(a => `<option value="${esc(a.id)}"${a.id === F0.page ? " selected" : ""}>${esc(a.name)}</option>`).join("")}</select></div>
@@ -395,17 +416,26 @@ async function bdRunAll(){ const f = F(), p = P(), F0 = BD.form, c = bdConn(p); 
     if (!R.campaign_id) { const r = await bdStep({action:"b_campaign", name, event:F0.event}, L("Створюємо кампанію…","Создаем кампанию…")); R.campaign_id = r.id; R.name = r.name;
       /* старая серверная функция не знает про выбор аккаунта и создала бы всё в основном */
       if (F0.account !== (c.account || {}).id && r.account !== F0.account) throw {error:"old_fn"}; }
-    if (!R.adset_id) R.adset_id = (await bdStep({action:"b_adset", campaign_id:R.campaign_id, name:adset, event:F0.event, daily_budget:budget, start_time:start,
-      countries:F0.countries.toUpperCase().split(/[^A-Z]+/).filter(x => x.length === 2), locales:F0.lang ? [+F0.lang] : [], advantage:F0.advantage, age_min:+F0.age_min, age_max:+F0.age_max, gender:F0.gender}, L("Створюємо групу оголошень…","Создаем группу объявлений…"))).id;
+    /* групи: кілька аудиторій (C32) або одна — як у формі; уже наявна група (додати оголошення) — лише вона */
+    const grs = R.fixed ? [] : bdGroups(f, p), many = grs.length > 1, gb = many ? bdGroupBud(F0, grs.length) : budget;
+    const G = many ? grs.map(g => ({k:g.k, s:Object.assign({}, F0, g.s, {adset:""}), label:g.label})) : [{k:"main", s:F0}];
+    R.sets = R.sets || (R.fixed ? {main:R.adset_id} : {});
+    for (const g of G) { if (R.sets[g.k]) continue; const S = g.s;
+      R.sets[g.k] = (await bdStep({action:"b_adset", campaign_id:R.campaign_id, name:many ? bdAdset(S) : adset, event:F0.event, daily_budget:gb, start_time:start,
+        countries:String(S.countries || "").toUpperCase().split(/[^A-Z]+/).filter(x => x.length === 2), locales:S.lang ? [+S.lang] : [], advantage:!!S.advantage, age_min:+S.age_min || 18, age_max:+S.age_max || 65, gender:S.gender || ""},
+        L("Створюємо групу оголошень","Создаем группу объявлений") + (many ? " «" + g.label + "»…" : "…"))).id; }
+    R.adset_id = R.sets[G[0].k];
     for (const a of on) { const x = R.ads[a.id] = R.ads[a.id] || {}; if (x.ad_id) continue; await bdUp(a, "", x, true); if (a.story) await bdUp(a, "s", x, true); }
-    for (const a of on) { const x = R.ads[a.id]; if (x.ad_id) continue; await bdUp(a, "", x); if (a.story) await bdUp(a, "s", x);
-      const r = await bdStep({action:"b_ad", adset_id:R.adset_id, name:a.name, text:bdAdText(a, F0), texts:a.own && (a.text || "").trim() ? [] : bdAllTexts(F0), headline:F0.headline, description:F0.description, cta:F0.cta, link:bdUrl(F0.link), url_tags:utmClean(F0.utm),
+    for (const a of on) { const x = R.ads[a.id]; if (x.ad_id) continue; await bdUp(a, "", x); if (a.story) await bdUp(a, "s", x); x.ids = x.ids || {};
+     for (const g of G) { if (x.ids[g.k]) continue; const fresh = !x.creative_id;   /* те саме оголошення в кожній групі; креатив Meta створює раз і перевикористовує */
+      const r = await bdStep({action:"b_ad", adset_id:R.sets[g.k], name:a.name, text:bdAdText(a, F0), texts:a.own && (a.text || "").trim() ? [] : bdAllTexts(F0), headline:F0.headline, description:F0.description, cta:F0.cta, link:bdUrl(F0.link), url_tags:utmClean(F0.utm),
         image_hash:x.hash, video_id:x.picture ? x.video_id : undefined, picture:x.picture, story_video_id:a.story && x.s_picture ? x.s_video_id : undefined, story_image_hash:a.story && a.type === "img" ? x.s_hash : undefined, story_picture:x.s_picture, creative_id:x.creative_id}, L("Створюємо оголошення ","Создаем объявление ") + a.name);
-      x.creative_id = r.creative_id; x.ad_id = r.id; if (r.texts > 1 && !r.mto) { R.nomto = (R.nomto || 0) + 1; if (r.mto_error) R.mtoErr = r.mto_error; }
+      x.creative_id = r.creative_id; x.ids[g.k] = r.id; if (!fresh) continue; if (r.texts > 1 && !r.mto) { R.nomto = (R.nomto || 0) + 1; if (r.mto_error) R.mtoErr = r.mto_error; }
       if (a.story && !r.pac) { R.nopac = (R.nopac || 0) + 1; if (r.pac_error) { R.pacErr = r.pac_error; console.warn("b_ad pair", a.name, r.pac_error); } } }
+      x.ad_id = x.ids[G[0].k]; }
     const note = [R.nopac ? L("без версії для сторіс: ","без версии для сторис: ") + R.nopac + (R.pacErr ? L(" · Meta: "," · Meta: ") + R.pacErr.slice(0, 160) : "") : "",
       R.nomto ? L("з одним текстом замість кількох: ","с одним текстом вместо нескольких: ") + R.nomto + (R.mtoErr ? " · Meta: " + R.mtoErr.slice(0, 120) : "") : ""].filter(Boolean).join("; ");
-    f.builds = f.builds || []; f.builds.unshift({at:new Date().toISOString(), goal:F0.goal || "", chg:F0.chg || [], name:R.name || name, account:F0.account, account_name:(bdAccs(c).find(a => a.id === F0.account) || {}).name || "", campaign_id:R.campaign_id, adset_id:R.adset_id, start, note, ads:on.map(a => ({name:a.name, id:R.ads[a.id].ad_id}))});
+    f.builds = f.builds || []; f.builds.unshift({at:new Date().toISOString(), goal:F0.goal || "", chg:F0.chg || [], name:R.name || name, account:F0.account, account_name:(bdAccs(c).find(a => a.id === F0.account) || {}).name || "", campaign_id:R.campaign_id, adset_id:R.adset_id, sets:many ? G.map(g => ({name:bdAdset(g.s), id:R.sets[g.k], budget:gb})) : undefined, start, note, ads:on.map(a => ({name:a.name, id:R.ads[a.id].ad_id, ids:R.ads[a.id].ids}))});
     p.campMap = p.campMap || {}; p.campMap[R.campaign_id] = f.id; /* статистика этой кампании попадёт в воронку, даже если название её не содержит */
     /* следующий запуск начнётся с этих же настроек: аккаунт, цель, аудитория, бюджет, текст */
     const snap = {account:F0.account, page:F0.page, pixel:F0.pixel, event:F0.event, countries:F0.countries, lang:F0.lang, advantage:!!F0.advantage, age_min:+F0.age_min || 18, age_max:+F0.age_max || 65, gender:F0.gender, budget, cta:F0.cta};
@@ -442,6 +472,9 @@ Object.assign(ACT, {
   bdExtraAdd(){ const F0 = BD.form; if (!F0 || bdAllTexts(F0).length >= 5) return false; F0.extra = [...(F0.extra || []), ""]; F0.extraSet = true; setTimeout(() => { const el = document.querySelector(`[data-bd="extra:${F0.extra.length - 1}"]`); if (el) el.focus(); }, 30); },
   bdTxForget(){ ME.tx = {}; meSave(); toast(L("Хіро забув налаштування тексту","Хиро забыл настройки текста")); },
   bdAdv(){ BD.adv = !BD.adv; },
+  bdGrp(d){ const f = F(), p = P(), F0 = BD.form; if (!f || !p || !F0) return false; const sel = (bdGroups(f, p), F0.gsel || []).slice(), i = sel.indexOf(d.v);
+    if (i >= 0) { if (sel.length > 1) sel.splice(i, 1); } else sel.push(d.v); F0.gsel = sel; F0.gset = true;
+    if (sel.length === 1) { const v = bdAuds(f, p).find(a => a.k === sel[0]); if (v) bdAudSet(v); } },
   bdAud(d){ const f = F(), p = P(), v = f && p && BD.form ? bdAuds(f, p).find(a => a.k === d.v) : null; if (!v) return false; bdAudSet(v); },
   bdVar(d){ const f = F(), v = f && BD.form ? bdVariants(f).find(x => x.k === d.v) : null; if (!v) return false; bdVarSet(v); BD.form.textSet = true; },
   bdVarDel(d){ const f = F(), F0 = BD.form; if (!f || !F0) return false; const v = bdVariants(f).find(x => x.k === d.v); if (!v) return false; const t = bdTx(f);
@@ -550,7 +583,7 @@ Object.assign(ACT, {
     const F0 = BD.form, prev = (f.builds || []).find(b => b.campaign_id === d.cid);
     if (d.acc && d.acc !== "_" && bdAccs(bdConn(p)).some(a => a.id === d.acc)) F0.account = d.acc; else if (prev && prev.account) F0.account = prev.account;
     BD.tgt = {mode:d.mode, cid:d.cid, cn:d.cn || d.cid, aid:d.aid || "", an:d.an || ""};
-    BD.run = {ads:{}, campaign_id:d.cid, name:d.cn || "", adset_id:d.mode === "ad" ? d.aid : undefined};
+    BD.run = {ads:{}, campaign_id:d.cid, name:d.cn || "", adset_id:d.mode === "ad" ? d.aid : undefined, fixed:d.mode === "ad"};
     if (prev && prev.event) F0.event = prev.event;
     save(); setTimeout(() => { const el = document.getElementById("bd"); if (el) el.scrollIntoView({block:"start"}); }, 80); }
 });
