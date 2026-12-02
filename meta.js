@@ -58,7 +58,7 @@ function mtLink(p){
   const miss = MT_NEED.filter(x => !s.scopes.includes(x)), nice = MT_NICE.filter(x => !s.scopes.includes(x));
   return `<div class="mtseen"><span class="tag">${L("Що бачить ключ","Что видит ключ")}</span>
       <dl class="kv"><dt>${L("Чий","Чей")}</dt><dd>${esc(s.me.name)}</dd>
-        <dt>${L("Права","Права")}</dt><dd>${s.scopes.length ? s.scopes.map(x => pill(MT_NEED.includes(x) ? "good" : "mute", esc(x))).join(" ") : L("не вдалося прочитати","не удалось прочитать")}</dd>
+        <dt>${L("Права","Права")}</dt><dd>${s.scopes.length ? s.scopes.map(x => pill(MT_NEED.includes(x) || MT_NICE.includes(x) ? "good" : "mute", esc(x))).join(" ") : L("не вдалося прочитати","не удалось прочитать")}</dd>
         <dt>${L("Рекламних акаунтів","Рекламных аккаунтов")}</dt><dd class="mono">${s.accounts.length}</dd><dt>${L("Сторінок","Страниц")}</dt><dd class="mono">${s.pages.length}</dd>${s.businesses.length ? `<dt>${L("Компанії","Компании")}</dt><dd>${esc(s.businesses.map(b => b.name).join(", "))}</dd>` : ""}</dl>
       ${miss.length && s.scopes.length ? `<p class="mterr">${L("Немає права ","Нет права ")}${miss.join(", ")}${L(": без нього не прочитати витрати. Згенеруй ключ заново з цим правом.",": без него не прочитать расход. Сгенерируй ключ заново с этим правом.")}</p>` : ""}
       ${!miss.length && nice.length ? `<p class="sub">${L("Для читання даних цього досить. Щоб збирати кампанії з платформи, ключу бракує прав: ","Для чтения данных этого достаточно. Чтобы собирать кампании из платформы, ключу не хватает прав: ")}${nice.join(", ")}.</p>` : ""}</div>
