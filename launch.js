@@ -39,10 +39,13 @@ function bdPixels(p, c){ const F0 = BD.form, id = F0.account; if (BD.px[id]) ret
 
 /* ---------- на кого показываем: готовые варианты вместо ручной настройки ---------- */
 const BD_EUROPE = "DE, AT, FR, ES, IT, NL, BE, CH, PT, IE, SE, FI, DK, NO, PL, CZ, SK, HU, RO, BG, GR, LT, LV, EE";
-const bdAudText = s => [s.countries, String(s.lang) === "52" ? L("українська мова","украинский язык") : "", s.advantage ? L("Advantage+ (Meta шукає сама)","Advantage+ (Meta ищет сама)") : (s.age_min || 18) + "–" + (s.age_max || 65) + (s.gender === "f" ? L(", жінки",", женщины") : s.gender === "m" ? L(", чоловіки",", мужчины") : "")].filter(Boolean).join(" · ");
-const bdAudKey = s => [String(s.countries || "").toUpperCase().split(/[^A-Z]+/).filter(Boolean).sort().join(","), s.lang || "", s.advantage ? "a" : (s.age_min || 18) + "-" + (s.age_max || 65) + (s.gender || "")].join("|");
+const bdAudText = s => [String(s.countries || "").toUpperCase() === "WW" ? L("весь світ","весь мир") : s.countries, (s.excC || []).length || (s.excR || []).length ? L("без ","без ") + [...(s.excC || []), ...(s.excR || []).map(r => bdRegName(r))].join(", ") : "", String(s.lang) === "52" ? L("українська мова","украинский язык") : "", s.advantage ? L("Advantage+ (Meta шукає сама)","Advantage+ (Meta ищет сама)") : (s.age_min || 18) + "–" + (s.age_max || 65) + (s.gender === "f" ? L(", жінки",", женщины") : s.gender === "m" ? L(", чоловіки",", мужчины") : "")].filter(Boolean).join(" · ");
+const bdAudKey = s => [String(s.countries || "").toUpperCase().split(/[^A-Z]+/).filter(Boolean).sort().join(","), (s.excC || []).join("+") + "/" + (s.excR || []).join("+"), s.lang || "", s.advantage ? "a" : (s.age_min || 18) + "-" + (s.age_max || 65) + (s.gender || "")].join("|");
 function bdAuds(f, p){ const a = [], seen = {}, F0 = BD.form, acc = ((BD.pxLast[F0.account] || {}).set) || null, g = bdGeo(p.geo);
-  const mk = (k, label, s) => { const key = bdAudKey(s); if (!s.countries || seen[key]) return; seen[key] = 1; a.push({k, label, s}); };
+  const mk = (k, label, s) => { const key = bdAudKey(s); if (!s.countries || seen[key]) return; seen[key] = 1; a.push({k, label, s, goal:k.indexOf("goal") === 0}); };
+  const gg = (bdGoalParse(F0.goal).geo) || {};
+  if (gg.main) mk("goal", L("З цілі: ","Из цели: ") + bdAudText(gg.main), gg.main);
+  if (gg.world) mk("goalw", L("З цілі: ","Из цели: ") + bdAudText(gg.world), gg.world);
   if (f.launch) mk("last", L("Як у минулому запуску воронки","Как в прошлом запуске воронки"), f.launch);
   if (p.launch) mk("plast", L("Як у минулому запуску проєкту","Как в прошлом запуске проекта"), p.launch);
   if (acc && acc.countries && acc.countries.length) mk("acc", L("Як в останній групі акаунта","Как в последней группе аккаунта"), {countries:acc.countries.join(", "), lang:(acc.locales || []).includes(52) ? "52" : "", advantage:!!acc.advantage, age_min:acc.age_min || 18, age_max:acc.age_max || 65, gender:acc.gender || ""});
@@ -60,9 +63,12 @@ const BD_REG = () => [["pcs", L("Польща, Чехія, Словаччина"
 const BD_GMIN = 5, BD_GMAX = 10;
 const bdGroupMin = (f, p) => Math.max(BD_GMIN, Math.round(2 * ((f && p && fT(f, p).cap) || 0) * 100) / 100);
 const bdCset = s => new Set(String(s.countries || "").toUpperCase().split(/[^A-Z]+/).filter(x => x.length === 2));
-const bdOverlap = (a, b) => { const A = bdCset(a), B = bdCset(b), lang = !a.lang || !b.lang || String(a.lang) === String(b.lang); return lang && [...A].some(c => B.has(c)); };
+const bdOverlap = (a, b) => { const A = bdCset(a), B = bdCset(b), lang = !a.lang || !b.lang || String(a.lang) === String(b.lang); if (!lang) return false;
+  const inW = (w, X, x) => [...X].some(c => !(w.excC || []).includes(c));   /* «весь світ» перетинається з усім, що не виключено */
+  if (A.has("WW") && B.has("WW")) return true; if (A.has("WW")) return inW(a, B, b); if (B.has("WW")) return inW(b, A, a); return [...A].some(c => B.has(c)); };
 function bdGroupPlan(f, p){ const F0 = BD.form, auds = bdAuds(f, p), bud = +String(F0.budget).replace(",", ".") || 0, min = bdGroupMin(f, p);
-  const order = ["last", "acc", "plast", "geo", "pcs", "west", "north", "south", "east", "ua", "uaeu"], cands = order.map(k => auds.find(a => a.k === k)).filter(Boolean);
+  const fromGoal = auds.filter(a => a.goal);   /* ціль задала гео — Хіро не вигадує інших аудиторій */
+  const order = ["last", "acc", "plast", "geo", "pcs", "west", "north", "south", "east", "ua", "uaeu"], cands = fromGoal.length ? fromGoal : order.map(k => auds.find(a => a.k === k)).filter(Boolean);
   const free = []; cands.forEach(c => { if (!free.some(x => bdOverlap(x.s, c.s))) free.push(c); });
   const byBud = Math.max(1, Math.floor(bud / min)), n = Math.max(1, Math.min(byBud, free.length, BD_GMAX));
   return {keys:free.slice(0, n).map(a => a.k), n, byBud, hyp:free.length, min}; }
@@ -70,7 +76,7 @@ function bdGroups(f, p){ const F0 = BD.form, auds = bdAuds(f, p); if ((BD.run ||
   if (!F0.gset) F0.gsel = bdGroupPlan(f, p).keys;
   return auds.filter(a => (F0.gsel || []).includes(a.k)); }
 const bdGroupBud = (F0, n) => n ? Math.floor((+String(F0.budget).replace(",", ".") || 0) / n * 100) / 100 : 0;
-function bdAudSet(v){ const F0 = BD.form, s = v.s; F0.countries = s.countries; F0.lang = String(s.lang || ""); F0.advantage = !!s.advantage; F0.age_min = s.age_min || 18; F0.age_max = s.age_max || 65; F0.gender = s.gender || ""; F0.aud = v.k; }
+function bdAudSet(v){ const F0 = BD.form, s = v.s; F0.excC = (s.excC || []).slice(); F0.excR = (s.excR || []).slice(); F0.countries = s.countries; F0.lang = String(s.lang || ""); F0.advantage = !!s.advantage; F0.age_min = s.age_min || 18; F0.age_max = s.age_max || 65; F0.gender = s.gender || ""; F0.aud = v.k; }
 
 /* ---------- тексты: варианты из прошлых объявлений аккаунта и с лендинга ---------- */
 const bdBase = n => String(n || "").replace(/\.[A-Za-z0-9]{2,4}$/, "");
@@ -278,7 +284,7 @@ function bdCheck(F0, c){ const e = [], on = F0.ads.filter(a => a.on);
   if (!T && !bdLatin(F0.name)) e.push(L("назва кампанії","название кампании"));
   if (!/^https?:\/\/[^\s.]+\.[^\s]+/.test(bdUrl(F0.link))) e.push(L("посилання на лендинг","ссылка на лендинг"));
   if (!utmOk(F0.utm)) e.push(L("мітки UTM (вигляд: utm_source=…&utm_campaign=…)","метки UTM (вид: utm_source=…&utm_campaign=…)"));
-  if (T !== "ad" && !F0.countries.split(/[,\s]+/).some(x => /^[A-Za-z]{2}$/.test(x))) e.push(L("країни (коди з двох літер: UA, PL)","страны (коды из двух букв: UA, PL)"));
+  if (T !== "ad" && !String(F0.countries || "").split(/[,\s]+/).some(x => /^[A-Za-z]{2}$/.test(x))) e.push(L("країни (коди з двох літер: UA, PL)","страны (коды из двух букв: UA, PL)"));
   if (T !== "ad" && bdKyivToUtc(F0.date, F0.time) < Date.now() + 10 * 60000) e.push(L("старт — не раніше ніж через 10 хвилин","старт — не раньше чем через 10 минут"));
   if (c && !F0.page) e.push(L("сторінка (познач її в підключенні Meta)","страница (отметь ее в подключении Meta)"));
   if (T !== "ad" && c && F0.event !== "lpv" && !F0.pixel && BD.px[F0.account] !== "load") e.push(L("піксель цього акаунта (або ціль «Перегляди сторінки»)","пиксель этого аккаунта (или цель «Просмотры страницы»)"));
@@ -422,7 +428,7 @@ async function bdRunAll(){ const f = F(), p = P(), F0 = BD.form, c = bdConn(p); 
     R.sets = R.sets || (R.fixed ? {main:R.adset_id} : {});
     for (const g of G) { if (R.sets[g.k]) continue; const S = g.s;
       R.sets[g.k] = (await bdStep({action:"b_adset", campaign_id:R.campaign_id, name:many ? bdAdset(S) : adset, event:F0.event, daily_budget:gb, start_time:start,
-        countries:String(S.countries || "").toUpperCase().split(/[^A-Z]+/).filter(x => x.length === 2), locales:S.lang ? [+S.lang] : [], advantage:!!S.advantage, age_min:+S.age_min || 18, age_max:+S.age_max || 65, gender:S.gender || ""},
+        countries:String(S.countries || "").toUpperCase().split(/[^A-Z]+/).filter(x => x.length === 2), exclude_countries:S.excC || [], exclude_regions:(S.excR || []).map(n => ({name:n, cc:"UA"})), locales:S.lang ? [+S.lang] : [], advantage:!!S.advantage, age_min:+S.age_min || 18, age_max:+S.age_max || 65, gender:S.gender || ""},
         L("Створюємо групу оголошень","Создаем группу объявлений") + (many ? " «" + g.label + "»…" : "…"))).id; }
     R.adset_id = R.sets[G[0].k];
     for (const a of on) { const x = R.ads[a.id] = R.ads[a.id] || {}; if (x.ad_id) continue; await bdUp(a, "", x, true); if (a.story) await bdUp(a, "s", x, true); }
@@ -521,11 +527,30 @@ const mediaExt = n => /\.(mp4|mov|m4v|webm)$/i.test(n || "") ? "video" : /\.(jpe
 /* ── Цель запуска одной фразой. Разбор и расчёт — обычный код, без ИИ. ── */
 const bdDayAdd = (d, k) => { const [y, m, dd] = d.split("-").map(Number); return new Date(Date.UTC(y, m - 1, dd + k)).toISOString().slice(0, 10); };
 const bdDayDiff = (a, b) => Math.round((Date.parse(a + "T00:00:00Z") - Date.parse(b + "T00:00:00Z")) / 864e5);
+/* C33. Гео з цілі словами (Дмитрій, 02.12.2026: «ГЕО Україна без харківської, запорізької, дніпр, херсонської області; укр мова в налаштуваннях;
+   можна гео всього світу з укр мовою»). Області — назвами для пошуку в Meta (ключі регіонів шукає сервер), країни — кодами. */
+const BD_OBL = [["харків|харьков|kharkiv", "Kharkiv Oblast", "Харківська"], ["запоріж|запорож|zaporiz", "Zaporizhzhia Oblast", "Запорізька"], ["дніпр|днепр|dnipro", "Dnipropetrovsk Oblast", "Дніпропетровська"],
+  ["херсон|kherson", "Kherson Oblast", "Херсонська"], ["донец|донеч|donetsk", "Donetsk Oblast", "Донецька"], ["луган|луганс|luhansk", "Luhansk Oblast", "Луганська"], ["сумськ|сумск|сумщ|sumy", "Sumy Oblast", "Сумська"],
+  ["черніг|черниг|chernihiv", "Chernihiv Oblast", "Чернігівська"], ["микола|никола|mykolaiv", "Mykolaiv Oblast", "Миколаївська"], ["одес|odes", "Odessa Oblast", "Одеська"], ["крим|крым|crimea", "Crimea", "Крим"],
+  ["полтав|poltava", "Poltava Oblast", "Полтавська"], ["київськ|киевск|kyiv oblast", "Kyiv Oblast", "Київська"]];
+const bdRegName = r => ((BD_OBL.find(o => o[1] === r) || [])[2] || r) + (/Crimea/.test(r) ? "" : L(" обл."," обл."));
+const BD_CC = [["україн|украин|ukrain", "UA"], ["польщ|польш|poland", "PL"], ["німеч|герман|german", "DE"], ["чехі|чехи|czech", "CZ"], ["росі|росси|russia|рф\\b", "RU"], ["білорус|беларус|belarus|рб\\b", "BY"], ["словак|slovak", "SK"], ["литв|lithuan", "LT"], ["іспані|испани|spain", "ES"], ["італі|итали|ital", "IT"]];
+function bdGoalGeo(t){ const o = {}, ex = /(без|крім|окрім|кроме|исключ|виключ|except)\s*([^.;!?]{0,160})/gi, exc = []; let m;
+  while ((m = ex.exec(t))) exc.push(m[2]);
+  const exT = exc.join(" "), inT = t.replace(ex, " ");
+  const cc = txt => BD_CC.filter(c => new RegExp(c[0], "i").test(txt)).map(c => c[1]);
+  const world = /весь світ|всього світу|всего мира|весь мир|worldwide|по всьому світу|по всему миру/i.test(inT), inc = cc(inT.replace(/укр(аїнськ|аинск)?\w*\s*(мов|язык|язик)\w*/gi, " ")), lang = /укр(аїнськ\w*|аинск\w*|\.)?\s*(мов|язык|язик)|українською|на украинском|ukrainian/i.test(t);
+  o.excR = BD_OBL.filter(x => new RegExp(x[0], "i").test(exT)).map(x => x[1]); o.excC = cc(exT).filter(c => !inc.includes(c) || !o.excR.length);
+  if (inc.length) o.main = {countries:inc.join(", "), excC:o.excC.filter(c => !inc.includes(c)), excR:inc.includes("UA") ? o.excR : [], lang:lang ? "52" : "", advantage:!lang, age_min:18, age_max:65, gender:""};
+  if (world) o.world = {countries:"WW", excC:[...new Set([...inc, ...o.excC, "RU", "BY"])], excR:[], lang:lang || inc.includes("UA") ? "52" : "", advantage:false, age_min:18, age_max:65, gender:""};
+  if (!o.main && o.world) { o.main = Object.assign({}, o.world, {excC:[...new Set([...o.excC, "RU", "BY"])]}); delete o.world; }
+  return o; }
 function bdGoalParse(s){ const t = String(s || "").toLowerCase().replace(/ /g, " "), g = {}, tom = bdTomorrow(), num = x => +String(x).replace(/\s/g, "");
   const m = t.match(/(\d[\d ]*)\s*(лід|лид|реєстр|регистр|заяв|підпис|подпис|оплат|продаж|покуп|брон)/);
   if (m) { g.n = num(m[1]); g.unit = /оплат|продаж|покуп/.test(m[2]) ? "pay" : /брон/.test(m[2]) ? "book" : "lead"; }
   const b = t.match(/\$\s?(\d[\d ]*)/) || t.match(/(\d[\d ]*)\s*(\$|дол|usd|бакс)/); if (b) g.budget = num(b[1]);
   const dm = t.match(/(?:^|[^\d.])(\d{1,2})[.\/](\d{1,2})(?![\d])/), thr = t.match(/через\s+(\d+)\s*(дн|ден|день|діб|сут)/);
+  const gg = bdGoalGeo(t); if (gg.main) g.geo = gg;
   if (/післязавтра|послезавтра/.test(t)) g.date = bdDayAdd(tom, 1); else if (/завтра/.test(t)) g.date = tom; else if (/сьогодні|сегодня/.test(t)) g.date = bdDayAdd(tom, -1);
   else if (thr) g.date = bdDayAdd(tom, +thr[1] - 1);
   else if (dm && +dm[2] >= 1 && +dm[2] <= 12 && +dm[1] >= 1 && +dm[1] <= 31) { const y = +tom.slice(0, 4); let d = y + "-" + String(dm[2]).padStart(2, "0") + "-" + String(dm[1]).padStart(2, "0"); if (bdDayDiff(d, tom) < -1) d = (y + 1) + d.slice(4); g.date = d; }
@@ -569,7 +594,12 @@ Object.assign(ACT, {
     W.cur = p.id; W.fun = f.id; W.ftab = d.tab || "launch"; BD.open = f.id; BD.tgt = null; if (CLOUD && bdConn(p) && bdCanWrite(bdConn(p))) { bdInit(f, p); if (d.acc && bdAccs(bdConn(p)).some(a => String(a.id) === String(d.acc))) BD.form.account = String(d.acc); } else BD.open = null; save();
     setTimeout(() => { const el = document.getElementById("bd"); if (el) el.scrollIntoView({block:"start"}); }, 80); }
 });
-document.addEventListener("change", e => { if (e.target && e.target.id === "bd-goal") render(); });
+/* Ціль прийнята: бюджет — у поле бюджету, гео/мова/виключення — у групи (Хіро перерахує їх кількість). */
+function bdGoalApply(){ const F0 = BD.form, f = F(), p = P(); if (!F0 || !f || !p) return; const g = bdGoalParse(F0.goal);
+  if (g.budget) F0.budget = String(g.budget);
+  if (g.geo && g.geo.main) { F0.gset = false; const v = bdAuds(f, p).find(a => a.k === "goal"); if (v) bdAudSet(v); }
+  if (/заявк|менеджер|консульт|дзвін|звон/i.test(F0.goal || "") && !F0.eventSet) F0.event = "lead"; }
+document.addEventListener("change", e => { if (e.target && e.target.id === "bd-goal") { bdGoalApply(); render(); } });
 
 /* ── Добавление в существующее: группа в кампанию, объявления в группу. Сборка продолжает с заполненных номеров (BD.run). ── */
 function bdTgtHead(){ const t = BD.tgt; if (!t) return "";
