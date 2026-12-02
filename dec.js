@@ -24,6 +24,8 @@ const DEC_TPL = () => ({
 const decOn = r => r && r.on !== false;
 /* Комиссий в декомпозиции нет (Дмитрий, 02.12.2026): они уже внутри доли выручки на рекламу и у каждого источника свои. Старое f.dec.fee не учитывается. */
 const decFee = () => 0;
+/* ROAS по плану = 100 / доля выручки на рекламу (Дмитрий, 02.12.2026): таргетологу или агентству могут не показывать выручку — заказчик с ним согласовывает ROAS */
+const decRoas = share => +share > 0 ? Math.round(10000 / +share) / 100 : 0, decRoasT = r => r ? String(r).replace(".", ",") : "";
 function decCalc(f, p){ const rows = decOf(f), share = (+p.tg.share || 0) / 100;
   const per = rows.map(r => decOn(r) ? decConv(r) * decPct(r.c) : 0), gross = per.reduce((a, b) => a + b, 0), fee = decFee(f), rpl = gross * (1 - fee / 100);
   const r0 = rows[0] || {s:[]};
@@ -53,7 +55,8 @@ const decMoney = v => (v >= 100 ? num(Math.round(v)) : dec(v)) + " $";
 function decView(f, p){ if (decRows(f)) decLtv(f); const x = decCalc(f, p), d = f.dec || {};
   const cell = (key, val, ph, lab, unit) => `<label class="dsg__c"><span>${lab}</span><span class="dsg__v"><input class="dsin" data-dec="${key}" value="${esc(String(val == null ? "" : val))}" inputmode="decimal" placeholder="${ph}" aria-label="${esc(lab)}">${unit ? `<i>${unit}</i>` : ""}</span></label>`;
   const strip = `<div class="dsg">${cell("g:pay", f.tg.pay, "0", L("План оплат на місяць","План оплат в месяц"), "")}
-    ${cell("g:share", p.tg.share, "25", L("Частка виручки на рекламу","Доля выручки на рекламу") + " " + hint(L("Спільна для всіх воронок проєкту. Ціль ліда = виручка з 1 ліда × ця частка.","Общая для всех воронок проекта. Цель лида = выручка с 1 лида × эта доля.")), "%")}</div>`;
+    ${cell("g:share", p.tg.share, "25", L("Частка виручки на рекламу","Доля выручки на рекламу") + " " + hint(L("Спільна для всіх воронок проєкту. Ціль ліда = виручка з 1 ліда × ця частка.","Общая для всех воронок проекта. Цель лида = выручка с 1 лида × эта доля.")), "%")}
+    ${cell("g:roas", decRoasT(decRoas(p.tg.share)), "4", "ROAS " + hint(L("Скільки виручки дає 1 $ реклами: 100 / частку на рекламу. Змінюєте одне — друге перераховується. Зручно погоджувати з таргетологом чи агентством, якщо їм не показують виручку.","Сколько выручки дает 1 $ рекламы: 100 / долю на рекламу. Меняете одно — второе пересчитывается. Удобно согласовывать с таргетологом или агентством, если им не показывают выручку.")), "×")}</div>`;
   const stepH = (r, i) => { const pp = decPeople(r); return r.s.map((s, j) => `<tr class="dsh__st${decOn(r) ? "" : " is-off"}"><td class="dsh__nm"><i>→</i><input class="dsin dsin--t" data-dec="${i}:s:${j}:0" value="${esc(s[0])}" placeholder="${L("що сталося","что произошло")}" aria-label="${L("Крок","Шаг")}">${r.s.length > 1 ? `<button type="button" class="dsx" data-act="decDelStep" data-i="${i}" data-j="${j}" aria-label="${L("Прибрати крок","Убрать шаг")}">${ico("close")}</button>` : ""}</td>
       <td class="n"><input class="dsin" data-dec="${i}:s:${j}:1" value="${esc(String(s[1] == null ? "" : s[1]))}" inputmode="decimal" placeholder="—" aria-label="${L("Конверсія, %","Конверсия, %")}"></td>
       <td class="n num" id="dec-p${i}-${j}">${decN(pp[j])}</td><td></td><td></td></tr>`).join(""); };
@@ -77,6 +80,7 @@ function decSumH(x, p, f){ const fact = f && typeof geFact === "function" ? geFa
   if (!x.rpl) out.push(["bad", L("Заповни відсотки й чек хоча б в одному шляху — без цього ціль ліда не порахувати.","Заполни проценты и чек хотя бы в одном пути — без этого цель лида не посчитать.")]);
   else {
     out.push(["", L("Ціль ліда ","Цель лида ") + `<b>${M(x.cap)}</b>` + L(" = з 1 ліда "," = с 1 лида ") + M(x.rpl) + " × " + pc(x.share * 100) + L(" на рекламу."," на рекламу.")]);
+    if (x.share) out.push(["", L("ROAS план ","ROAS план ") + `<b>${decRoasT(decRoas(x.share * 100))}</b>` + L(": кожен 1 $ реклами має принести ",": каждый 1 $ рекламы должен принести ") + M(1 / x.share) + L(" виручки. Його й погоджуйте з таргетологом чи агентством."," выручки. Его и согласовывайте с таргетологом или агентством.")]);
     if (cpl) out.push(cpl <= x.cap ? ["ok", L("Лід зараз ","Лид сейчас ") + M(cpl) + L(" — у межах цілі, запас "," — в пределах цели, запас ") + pc((1 - cpl / x.cap) * 100) + L(". Реклама забирає ",". Реклама забирает ") +pc(cpl / x.rpl * 100) + L(" виручки."," выручки.")]
       : ["bad", L("Лід зараз ","Лид сейчас ") + M(cpl) + L(" — дорожче цілі на "," — дороже цели на ") + pc((cpl / x.cap - 1) * 100) + L(": реклама забирає ",": реклама забирает ") + pc(cpl / x.rpl * 100) + L(" виручки замість "," выручки вместо ") + pc(x.share * 100) + "."]);
     const t = typeof fT === "function" ? fT(f, p) : null;
@@ -88,7 +92,7 @@ function decSumH(x, p, f){ const fact = f && typeof geFact === "function" ? geFa
     if (best && best.dv >= 0.01) out.push(["", L("Найсильніший важіль — крок «","Самый сильный рычаг — шаг «") + esc(best.s || "—") + "» (" + esc(best.n || "") + L("): +10% до його конверсії піднімуть ціль ліда на ","): +10% к его конверсии поднимут цель лида на ") + M(best.dv) + "."]); }
   const empty = x.rows.reduce((n, r) => n + (decOn(r) ? (r.s || []).filter(s => !decPct(s[1])).length + (decPct(r.c) ? 0 : 1) : 0), 0);
   if (empty) out.push(["warn", L("Не заповнено полів: ","Не заполнено полей: ") + empty + L(" — ці шляхи поки дають 0 $."," — эти пути пока дают 0 $.")]);
-  return `<dl class="dsc__k">${k(L("З 1 ліда","С 1 лида"), x.rpl ? M(x.rpl) : "—")}${k(L("Ціль ліда","Цель лида"), x.cap ? M(x.cap) : "—", "dsc__cap")}
+  return `<dl class="dsc__k">${k(L("З 1 ліда","С 1 лида"), x.rpl ? M(x.rpl) : "—")}${k(L("Ціль ліда","Цель лида"), x.cap ? M(x.cap) : "—", "dsc__cap")}${k(L("ROAS план","ROAS план"), x.share ? decRoasT(decRoas(x.share * 100)) + "×" : "—")}
     ${cpl ? k(L("Лід зараз","Лид сейчас"), M(cpl), cpl <= x.cap ? "dsc__ok" : "dsc__bad", fact.label) : ""}
     ${roas ? k(L("Окупність","Окупаемость"), "×" + dec(roas, 1), roas >= 1 ? "dsc__ok" : "dsc__bad", L("Виручка з ліда за всіма шляхами ÷ ціна ліда зараз. Менше ×1 — реклама дорожча за гроші, які приносить.","Выручка с лида по всем путям ÷ цена лида сейчас. Меньше ×1 — реклама дороже денег, которые приносит.")) : ""}</dl>
     <ul class="dsc__l">${out.map(o => `<li${o[0] ? ` class="is-${o[0]}"` : ""}>${o[1]}</li>`).join("")}</ul>
@@ -101,7 +105,9 @@ function decLive(f, p){ const x = decCalc(f, p);
   const sm = $("dec-sum"); if (sm) sm.innerHTML = decSumH(x, p, f); const c = $("w-calc"); if (c) c.innerHTML = calcF(f, p); decPilotPush(f, p); }
 document.addEventListener("input", e => { const t = e.target; if (!t.dataset || t.dataset.dec == null || !own()) return; const f = F(), p = P(); if (!f || !p) return;
   const k = t.dataset.dec.split(":");
-  if (k[0] === "g") { const v = Math.max(0, +String(t.value).replace(",", ".") || 0); if (k[1] === "pay") f.tg.pay = v; else if (k[1] === "share") p.tg.share = Math.min(100, v); save(); decLive(f, p); return; }
+  if (k[0] === "g") { const v = Math.max(0, +String(t.value).replace(",", ".") || 0); if (k[1] === "pay") f.tg.pay = v; else if (k[1] === "share") { p.tg.share = Math.min(100, v); const ri = document.querySelector('[data-dec="g:roas"]'); if (ri) ri.value = decRoasT(decRoas(p.tg.share)); }
+    else if (k[1] === "roas") { if (!(v >= 1)) return; /* ROAS < 1 — реклама дороже выручки, долю > 100% не ставим */ p.tg.share = Math.round(10000 / v) / 100; const si = document.querySelector('[data-dec="g:share"]'); if (si) si.value = String(p.tg.share).replace(".", ","); }
+    save(); decLive(f, p); return; }
   const rows = decOwn(f);
   if (k[0] === "fee") { if (k[1] === "on") { f.dec.feeOn = t.checked; t.closest("tr").classList.toggle("is-off", !t.checked); } else { f.dec.fee = t.value; f.dec.feeOn = true; } save(); decLive(f, p); return; }
   const r = rows[+k[0]]; if (!r) return;
