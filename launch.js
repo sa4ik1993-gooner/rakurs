@@ -106,9 +106,9 @@ const bdAdText = (a, F0) => (a.text || "").trim() || (F0.text || "").trim();
 /* ---------- креативы: ссылки на Google Диск или файлы с компьютера; «лента + сторис» собираются в одно объявление ---------- */
 function bdAddMedia(items){ const F0 = BD.form; let n = 0;
   items.forEach(m => { if (F0.ads.some(a => (a.src && a.src.key === m.key) || (a.story && a.story.key === m.key))) return;
-    const video = m.kind === "video", vert = m.w && m.h ? m.h / m.w > 1.4 : null, story = video && (vert === null ? bdIsS(m.name) : vert), pk = bdPairKey(m.name);
-    const src = {t:m.t, id:m.id || "", fname:m.name, key:m.key, size:m.size || 0};
-    let a = video ? F0.ads.find(x => x.type === "video" && x.pk === pk && !x.story && (story ? !x.solo : x.solo)) : null;
+    const video = m.kind === "video", typ = video ? "video" : "img", vert = m.w && m.h ? m.h / m.w > 1.4 : null, story = vert === null ? bdIsS(m.name) : vert, pk = bdPairKey(m.name);
+    const src = {t:m.t, id:m.id || "", fname:m.name, key:m.key, size:m.size || 0, w:m.w || 0, h:m.h || 0};
+    let a = F0.ads.find(x => x.type === typ && x.pk === pk && !x.story && (story ? !x.solo : x.solo));   /* пара «лента + сторіс» — і для відео, і для картинок */
     if (a && story) { a.story = src; if (m.file) BD.files[a.id + ":s"] = m.file; }
     else if (a) { a.story = a.src; a.src = src; a.solo = false; a.name = bdLatin(bdBase(m.name)); if (BD.files[a.id]) { BD.files[a.id + ":s"] = BD.files[a.id]; delete BD.files[a.id]; } if (m.file) BD.files[a.id] = m.file; }
     else { a = {id:"n" + uid(), on:true, name:bdLatin(bdBase(m.name)), pk, type:video ? "video" : "img", text:"", auto:"", own:false, src, story:null, solo:story, custom:true}; F0.ads.push(a); if (m.file) BD.files[a.id] = m.file; }
@@ -116,7 +116,9 @@ function bdAddMedia(items){ const F0 = BD.form; let n = 0;
   if (n) bdAdTexts();
   return n; }
 /* Размер кадра видео с компьютера: по нему видно, вертикальный ролик или нет, даже если в названии нет «_s_». */
-const bdDims = file => new Promise(ok => { if ((file.type || "").indexOf("video") !== 0) return ok({w:0, h:0});
+const bdImgDims = url => new Promise(ok => { const i = new Image(), t = setTimeout(() => ok({w:0, h:0}), 5000); i.onload = () => { clearTimeout(t); ok({w:i.naturalWidth || 0, h:i.naturalHeight || 0}); }; i.onerror = () => { clearTimeout(t); ok({w:0, h:0}); }; i.referrerPolicy = "no-referrer"; i.src = url; });
+const bdDims = file => new Promise(ok => { if ((file.type || "").indexOf("image") === 0) { const u = URL.createObjectURL(file); return bdImgDims(u).then(d => { URL.revokeObjectURL(u); ok(d); }); }
+  if ((file.type || "").indexOf("video") !== 0) return ok({w:0, h:0});
   const v = document.createElement("video"), url = URL.createObjectURL(file), end = r => { URL.revokeObjectURL(url); ok(r); };
   v.preload = "metadata"; v.muted = true; v.onloadedmetadata = () => end({w:v.videoWidth || 0, h:v.videoHeight || 0}); v.onerror = () => end({w:0, h:0}); setTimeout(() => end({w:0, h:0}), 4000); v.src = url; });
 async function bdDrive(){ const F0 = BD.form, p = P(), f = F(); if (!F0 || !p || BD.dr.state === "load") return;
@@ -126,8 +128,28 @@ async function bdDrive(){ const F0 = BD.form, p = P(), f = F(); if (!F0 || !p ||
   const r = await mtCall({action:"b_drive", project_id:p.id, account_id:F0.account, links});
   if (BD.form !== F0) return;
   if (!r.ok) { BD.dr = {state:"err", notes:[{error:r.error === "action" ? "old" : "drive", detail:r.error === "action" ? "" : mtErr(r)}]}; return render(); }
-  const n = bdAddMedia((r.files || []).map(x => ({t:"drive", id:x.id, name:x.name, kind:x.kind, w:x.w, h:x.h, size:x.size, key:"d:" + x.id})));
+  const fs = await Promise.all((r.files || []).map(async x => { if (!(x.w && x.h)) { const d = await bdImgDims("https://drive.google.com/thumbnail?id=" + encodeURIComponent(x.id) + "&sz=w400"); x.w = d.w; x.h = d.h; } return x; }));
+  if (BD.form !== F0) return;
+  const n = bdAddMedia(fs.map(x => ({t:"drive", id:x.id, name:x.name, kind:x.kind, w:x.w, h:x.h, size:x.size, key:"d:" + x.id})));
+  if (f) bdToCrs(f, F0);
   BD.dr = {state:"ok", notes:r.notes || [], found:(r.files || []).length, added:n}; if (f) { f.links = F0.links; save(); } render(); }
+/* Хіро перевіряє формати: стрічка — 1:1 або 4:5, сторіс і Reels — 9:16. Пара «стрічка + сторіс» або один універсальний (1:1 / 4:5). */
+const bdRatio = s => s && s.w && s.h ? s.w / s.h : 0;
+const bdFmtN = r => !r ? "" : r > 1.6 ? "16:9" : r > 1.1 ? L("горизонтальний","горизонтальный") : r >= 0.95 ? "1:1" : r >= 0.75 ? "4:5" : r >= 0.62 ? "2:3" : "9:16";
+function bdCheck(a){ const m = bdFmtN(bdRatio(a.src)), st = a.story ? bdFmtN(bdRatio(a.story)) : "", feed = x => x === "1:1" || x === "4:5";
+  if (!m || (a.story && !st)) return {ok:null, t:L("формат не визначено","формат не определён")};
+  if (a.story) { const bad = [!feed(m) && L("стрічка ","лента ") + m + L(" — потрібно 1:1 або 4:5"," — нужно 1:1 или 4:5"), st !== "9:16" && L("сторіс ","сторис ") + st + L(" — потрібно 9:16"," — нужно 9:16")].filter(Boolean);
+    return bad.length ? {ok:false, t:bad.join("; ")} : {ok:true, t:m + " + 9:16"}; }
+  if (feed(m)) return {ok:true, t:m + L(" · універсальний: Meta сама підлаштує під сторіс"," · универсальный: Meta сама подстроит под сторис")};
+  if (m === "9:16") return {ok:false, t:L("9:16 без пари: у стрічці Meta обріже до 4:5 — додай версію 1:1 або 4:5","9:16 без пары: в ленте Meta обрежет до 4:5 — добавь версию 1:1 или 4:5")};
+  return {ok:false, t:m + L(" — у сторіс буде з полями; краще 1:1 або 4:5"," — в сторис будет с полями; лучше 1:1 или 4:5")}; }
+/* Знайдене на Диску стає креативами воронки (пара — один креатив), щоб «Креативи й тексти» бачили їх і без повторного пошуку. */
+function bdToCrs(f, F0){ let n = 0; f.crs = f.crs || [];
+  F0.ads.forEach(a => { if (!a.src || a.src.t !== "drive") return; const ex = f.crs.find(c => c.drive === a.src.id || (a.story && c.drive === a.story.id));
+    const d = {drive:a.src.id, sdrive:a.story ? a.story.id : "", w:a.src.w || 0, h:a.src.h || 0, sw:(a.story || {}).w || 0, sh:(a.story || {}).h || 0};
+    if (ex) { Object.assign(ex, d); return; }
+    f.crs.push(Object.assign({id:a.id, name:a.src.fname || a.name, slug:a.name, type:a.type, hook:"", seg:"", text:"", path:"", size:a.src.size || 0}, d)); n++; });
+  if (n || F0.ads.some(a => a.src && a.src.t === "drive")) save(); return n; }
 const bdDrNote = n => ({none:L("Встав посилання на файл або папку Google Диска.","Вставь ссылку на файл или папку Google Диска."),
   old:L("Сервер ще старої версії: онови функцію meta — тоді запрацюють посилання на Диск і підказки тексту.","Сервер еще старой версии: обнови функцию meta — тогда заработают ссылки на Диск и подсказки текста."),
   need_key:L("Це папка. Щоб платформа бачила файли в папках, власник один раз додає на сервер безкоштовний ключ Google. Поки що встав посилання на самі файли.","Это папка. Чтобы платформа видела файлы в папках, владелец один раз добавляет на сервер бесплатный ключ Google. Пока вставь ссылки на сами файлы."),
@@ -142,7 +164,9 @@ function bdInit(f, p){ const date = bdTomorrow(), c = bdConn(p), last = f.launch
     name:bdName(f, p, date), budget:last.budget || (daily >= 5 ? daily : 20), link:bdUrl((f.lands[0] || {}).url), utm:u.v,
     countries:"UA", lang:"", advantage:true, age_min:18, age_max:65, gender:"", aud:"",
     adset:"", goal:"", chg:[], date, time:"00:40", text:(f.launch || {}).text || "", vark:(f.launch || {}).text ? "last" : "", textSet:false, headline:(f.launch || {}).headline || "", headSet:false, description:"", cta:last.cta || "LEARN_MORE", links:f.links || "",
-    ads:f.crs.filter(x => x.path).map(x => ({id:x.id, on:true, name:bdLatin(x.slug || x.name), pk:bdPairKey(x.name || x.slug), type:x.type === "img" ? "img" : "video", text:x.text || "", auto:"", own:!!(x.text || "").trim(), src:{t:"store", path:x.path, fname:x.name || "", key:"s:" + x.path}, story:null, solo:false}))};
+    ads:f.crs.filter(x => x.path || x.drive).map(x => ({id:x.id, on:true, name:bdLatin(x.slug || x.name), pk:bdPairKey(x.name || x.slug), type:x.type === "img" ? "img" : "video", text:x.text || "", auto:"", own:!!(x.text || "").trim(),
+      src:x.drive ? {t:"drive", id:x.drive, fname:x.name || "", key:"d:" + x.drive, w:x.w || 0, h:x.h || 0} : {t:"store", path:x.path, fname:x.name || "", key:"s:" + x.path},
+      story:x.sdrive ? {t:"drive", id:x.sdrive, fname:"", key:"d:" + x.sdrive, w:x.sw || 0, h:x.sh || 0} : null, solo:!x.sdrive && x.w && x.h ? x.h / x.w > 1.4 : false}))};
   const a = bdAuds(f, p)[0]; if (a) bdAudSet(a);
   bdTexts(p); }
 function bdCheck(F0, c){ const e = [], on = F0.ads.filter(a => a.on);
@@ -180,9 +204,10 @@ function bdForm(f, p, c){ const F0 = BD.form, accs = bdAccs(c), pages = bdPages(
   const lands = f.lands.map(l => bdUrl(l.url)), errs = bdCheck(F0, c), done = id => R.ads && R.ads[id] && R.ads[id].ad_id, on = F0.ads.filter(a => a.on);
   const name = bdLatin(F0.name), when = new Date(bdKyivToUtc(F0.date, F0.time)), whenT = when.toLocaleString(lang === "uk" ? "uk-UA" : "ru-RU", {timeZone:"Europe/Kyiv", day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit"});
   /* 1. креативы */
-  const fmt = a => a.type === "img" ? L("картинка","картинка") : a.story ? L("стрічка + сторіс","лента + сторис") : a.solo ? L("вертикальне відео","вертикальное видео") : L("відео","видео");
+  const fmt = a => (a.type === "img" ? L("картинка","картинка") : L("відео","видео")) + (a.story ? L(": стрічка + сторіс",": лента + сторис") : "");
+  const chk = a => { const c = bdCheck(a); return `<small class="sub bdfmt${c.ok === false ? " bad" : ""}">${c.ok === false ? "⚠️ " : c.ok ? "✓ " : ""}${esc(c.t)}</small>`; };
   const from = a => a.src.t === "drive" ? L("Диск","Диск") : a.src.t === "store" ? L("файли воронки","файлы воронки") : L("з комп’ютера","с компьютера");
-  const ads = F0.ads.map(a => `<div class="bda${a.on ? "" : " off"}"><div class="row sp"><label class="row"><input type="checkbox" data-bd="ad:${a.id}:on"${a.on ? " checked" : ""}${dis}> <b class="nm">${esc(a.name || "—")}</b></label><span class="row">${done(a.id) ? pill("good", L("створено","создано")) : ""}${pill(a.story ? "good" : "mute", fmt(a))}<small class="sub">${from(a)}</small>${a.custom && !done(a.id) ? del("bdAdDel", a.id) : ""}</span></div>
+  const ads = F0.ads.map(a => `<div class="bda${a.on ? "" : " off"}"><div class="row sp"><label class="row"><input type="checkbox" data-bd="ad:${a.id}:on"${a.on ? " checked" : ""}${dis}> <b class="nm">${esc(a.name || "—")}</b></label><span class="row">${done(a.id) ? pill("good", L("створено","создано")) : ""}${pill(a.story ? "good" : "mute", fmt(a))}<small class="sub">${from(a)}</small>${a.custom && !done(a.id) ? del("bdAdDel", a.id) : ""}</span></div>${chk(a)}
       ${!a.on ? "" : a.own ? `<div class="field w"><textarea rows="3" data-bd="ad:${a.id}:text" aria-label="${L("Текст цього оголошення","Текст этого объявления")}"${dis}>${esc(a.text)}</textarea><span class="sub"><button type="button" class="lnk" data-act="bdAdOwn" data-id="${a.id}" data-v="0"${dis}>${L("повернути спільний текст","вернуть общий текст")}</button></span></div>`
         : `<span class="sub">${a.auto ? L("Текст — як у минулому оголошенні «","Текст — как в прошлом объявлении «") + esc(a.auto) + "»" : L("Текст — спільний","Текст — общий")} · <button type="button" class="lnk" data-act="bdAdOwn" data-id="${a.id}" data-v="1"${dis}>${a.auto ? L("змінити","изменить") : L("свій текст","свой текст")}</button>${a.auto ? ` · <button type="button" class="lnk" data-act="bdAdOwn" data-id="${a.id}" data-v="c"${dis}>${L("спільний","общий")}</button>` : ""}</span>`}
       ${BD.adv && a.on ? `<div class="field"><label for="bd-an-${a.id}">${L("Назва (у мітку utm_content)","Название (в метку utm_content)")}</label><input id="bd-an-${a.id}" data-bd="ad:${a.id}:name" value="${esc(a.name)}"${dis}></div>` : ""}</div>`).join("");
@@ -289,7 +314,7 @@ async function bdRunAll(){ const f = F(), p = P(), F0 = BD.form, c = bdConn(p); 
     for (const a of on) { const x = R.ads[a.id] = R.ads[a.id] || {}; if (x.ad_id) continue; await bdUp(a, "", x, true); if (a.story) await bdUp(a, "s", x, true); }
     for (const a of on) { const x = R.ads[a.id]; if (x.ad_id) continue; await bdUp(a, "", x); if (a.story) await bdUp(a, "s", x);
       const r = await bdStep({action:"b_ad", adset_id:R.adset_id, name:a.name, text:bdAdText(a, F0), headline:F0.headline, description:F0.description, cta:F0.cta, link:bdUrl(F0.link), url_tags:utmClean(F0.utm),
-        image_hash:x.hash, video_id:x.picture ? x.video_id : undefined, picture:x.picture, story_video_id:a.story && x.s_picture ? x.s_video_id : undefined, story_picture:x.s_picture, creative_id:x.creative_id}, L("Створюємо оголошення ","Создаем объявление ") + a.name);
+        image_hash:x.hash, video_id:x.picture ? x.video_id : undefined, picture:x.picture, story_video_id:a.story && x.s_picture ? x.s_video_id : undefined, story_image_hash:a.story && a.type === "img" ? x.s_hash : undefined, story_picture:x.s_picture, creative_id:x.creative_id}, L("Створюємо оголошення ","Создаем объявление ") + a.name);
       x.creative_id = r.creative_id; x.ad_id = r.id; if (a.story && !r.pac) R.nopac = (R.nopac || 0) + 1; }
     const note = R.nopac ? L("без версії для сторіс: ","без версии для сторис: ") + R.nopac : "";
     f.builds = f.builds || []; f.builds.unshift({at:new Date().toISOString(), goal:F0.goal || "", chg:F0.chg || [], name:R.name || name, account:F0.account, account_name:(bdAccs(c).find(a => a.id === F0.account) || {}).name || "", campaign_id:R.campaign_id, adset_id:R.adset_id, start, note, ads:on.map(a => ({name:a.name, id:R.ads[a.id].ad_id}))});
