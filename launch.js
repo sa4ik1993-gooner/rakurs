@@ -21,7 +21,10 @@ const bdCanWrite = c => !c || !c.scopes || !c.scopes.length || c.scopes.includes
 const bdGeo1 = s => { const hit = geoFind(s), c = hit ? hit[0] : GEO[slug(s)]; return c && /^[A-Z]{2}$/.test(c) && c !== "EU" && c !== "WW" ? c : ""; };
 const bdGeo = g => [...new Set(String(g || "").split(/[,;\/]/).map(bdGeo1).filter(Boolean))].join(", ");
 function bdName(f, p, date){ const dm = date ? date.slice(8, 10) + "." + date.slice(5, 7) : ""; return bdLatin([slug(p.name), bdGeo(p.geo).split(", ")[0], slug(f.name), f.goal === "form" ? "Form" : "Site", dm, "ABO"].filter(Boolean).join("_")); }
-const bdAdset = F0 => F0.adset || bdLatin(F0.countries.replace(/[^A-Za-z]+/g, "-") + "_" + (F0.advantage ? "AdvPlus" : F0.age_min + "-" + F0.age_max + (F0.gender ? "_" + F0.gender.toUpperCase() : "")));
+/* Назва групи — з того, що в ній налаштовано: країни, виключення, мова, вік, Advantage+ (уходить у UTM, тому латиниця). */
+const bdAdset = F0 => F0.adset || bdLatin([String(F0.countries || "").toUpperCase() === "WW" ? "World" : String(F0.countries || "").replace(/[^A-Za-z]+/g, "-"),
+  (F0.excR || []).length ? "no" + (F0.excR || []).length + "obl" : "", (F0.excC || []).length && String(F0.countries || "").toUpperCase() === "WW" ? "no" + (F0.excC || []).join("-") : "",
+  String(F0.lang) === "52" ? "UAlang" : "", F0.advantage ? ((+F0.age_min || 18) > 18 ? (+F0.age_min) + "+" : "") + "_AdvPlus" : (F0.age_min || 18) + "-" + (F0.age_max || 65) + (F0.gender ? "_" + F0.gender.toUpperCase() : "")].filter(Boolean).join("_").replace(/__+/g, "_"));
 const bdAdsLink = (acc, id) => `https://adsmanager.facebook.com/adsmanager/manage/campaigns?act=${encodeURIComponent(acc)}&selected_campaign_ids=${encodeURIComponent(id)}`;
 const bdB64 = blob => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1] || ""); r.onerror = () => no(r.error); r.readAsDataURL(blob); });
 async function bdStep(body, label){ BD.step = label; render(); const r = await mtCall(Object.assign({project_id:P().id, account_id:BD.form.account, page_id:BD.form.page, pixel_id:BD.form.pixel}, body)); if (!r.ok) throw r; return r; }
@@ -39,7 +42,7 @@ function bdPixels(p, c){ const F0 = BD.form, id = F0.account; if (BD.px[id]) ret
 
 /* ---------- на кого показываем: готовые варианты вместо ручной настройки ---------- */
 const BD_EUROPE = "DE, AT, FR, ES, IT, NL, BE, CH, PT, IE, SE, FI, DK, NO, PL, CZ, SK, HU, RO, BG, GR, LT, LV, EE";
-const bdAudText = s => [String(s.countries || "").toUpperCase() === "WW" ? L("весь світ","весь мир") : s.countries, (s.excC || []).length || (s.excR || []).length ? L("без ","без ") + [...(s.excC || []), ...(s.excR || []).map(r => bdRegName(r))].join(", ") : "", String(s.lang) === "52" ? L("українська мова","украинский язык") : "", s.advantage ? L("Advantage+ (Meta шукає сама)","Advantage+ (Meta ищет сама)") : (s.age_min || 18) + "–" + (s.age_max || 65) + (s.gender === "f" ? L(", жінки",", женщины") : s.gender === "m" ? L(", чоловіки",", мужчины") : "")].filter(Boolean).join(" · ");
+const bdAudText = s => [String(s.countries || "").toUpperCase() === "WW" ? L("весь світ","весь мир") : s.countries, (s.excC || []).length || (s.excR || []).length ? L("без ","без ") + [...(s.excC || []), ...(s.excR || []).map(r => bdRegName(r))].join(", ") : "", String(s.lang) === "52" ? L("українська мова","украинский язык") : "", s.advantage ? ((+s.age_min || 18) > 18 ? L("від ","от ") + s.age_min + " · " : "") + L("Advantage+ (Meta шукає сама)","Advantage+ (Meta ищет сама)") : (s.age_min || 18) + "–" + (s.age_max || 65) + (s.gender === "f" ? L(", жінки",", женщины") : s.gender === "m" ? L(", чоловіки",", мужчины") : "")].filter(Boolean).join(" · ");
 const bdAudKey = s => [String(s.countries || "").toUpperCase().split(/[^A-Z]+/).filter(Boolean).sort().join(","), (s.excC || []).join("+") + "/" + (s.excR || []).join("+"), s.lang || "", s.advantage ? "a" : (s.age_min || 18) + "-" + (s.age_max || 65) + (s.gender || "")].join("|");
 function bdAuds(f, p){ const a = [], seen = {}, F0 = BD.form, acc = ((BD.pxLast[F0.account] || {}).set) || null, g = bdGeo(p.geo);
   const mk = (k, label, s) => { const key = bdAudKey(s); if (!s.countries || seen[key]) return; seen[key] = 1; a.push({k, label, s, goal:k.indexOf("goal") === 0}); };
@@ -365,7 +368,7 @@ function bdForm(f, p, c){ const F0 = BD.form, accs = bdAccs(c), pages = bdPages(
       ${inp("countries", L("Країни","Страны"), {ph:"UA, PL", w:1})}
       ${sel("lang", L("Мова користувача","Язык пользователя"), [["",L("будь-яка","любой")],["52",L("українська","украинский")]])}
       <div class="field"><label>${L("Аудиторія","Аудитория")}</label><label class="row bdck"><input type="checkbox" data-bd="advantage"${F0.advantage ? " checked" : ""}${dis}> ${L("Advantage+ — Meta сама шукає людей","Advantage+ — Meta сама ищет людей")}</label></div>
-      ${F0.lang && F0.advantage ? `<div class="field w"><span class="sub">${L("З Advantage+ Meta може показувати рекламу й поза обраною мовою. Щоб показувати тільки україномовним, вимкни Advantage+ і задай вік.","С Advantage+ Meta может показывать рекламу и вне выбранного языка. Чтобы показывать только украиноязычным, выключи Advantage+ и задай возраст.")}</span></div>` : ""}
+      
       ${F0.advantage ? "" : inp("age_min", L("Вік від","Возраст от"), {num:1}) + inp("age_max", L("Вік до","Возраст до"), {num:1}) + sel("gender", L("Стать","Пол"), [["",L("усі","все")],["f",L("жінки","женщины")],["m",L("чоловіки","мужчины")]])}
       ${inp("name", L("Назва кампанії","Название кампании"), {w:1, hint:L("Іде в мітки, тому тільки латиниця. Буде: ","Уходит в метки, поэтому только латиница. Будет: ") + `<span class="nm">${esc(name || "—")}</span>`})}
       ${inp("adset", L("Назва групи","Название группы"), {ph:bdAdset(Object.assign({}, F0, {adset:""})), hint:L("Порожньо — збереться сама.","Пусто — соберется сама.")})}
@@ -541,8 +544,10 @@ function bdGoalGeo(t){ const o = {}, ex = /(без|крім|окрім|кром�
   const cc = txt => BD_CC.filter(c => new RegExp(c[0], "i").test(txt)).map(c => c[1]);
   const world = /весь світ|всього світу|всего мира|весь мир|worldwide|по всьому світу|по всему миру/i.test(inT), inc = cc(inT.replace(/укр(аїнськ|аинск)?\w*\s*(мов|язык|язик)\w*/gi, " ")), lang = /укр(аїнськ\w*|аинск\w*|\.)?\s*(мов|язык|язик)|українською|на украинском|ukrainian/i.test(t);
   o.excR = BD_OBL.filter(x => new RegExp(x[0], "i").test(exT)).map(x => x[1]); o.excC = cc(exT).filter(c => !inc.includes(c) || !o.excR.length);
-  if (inc.length) o.main = {countries:inc.join(", "), excC:o.excC.filter(c => !inc.includes(c)), excR:inc.includes("UA") ? o.excR : [], lang:lang ? "52" : "", advantage:!lang, age_min:18, age_max:65, gender:""};
-  if (world) o.world = {countries:"WW", excC:[...new Set([...inc, ...o.excC, "BY", "TW", "SG"])].filter(c => c !== "RU")   /* RU у Meta заборонено і включати, і виключати (2446909) — там реклама й так не показується */, excR:[], lang:lang || inc.includes("UA") ? "52" : "", advantage:false, age_min:18, age_max:65, gender:""};
+  /* вік «від 23» / «23+» / «23-55»: з Advantage+ мінімум — жорсткий (до 25), решту Meta підбирає сама; мова при Advantage+ теж жорстка (Дмитрій, 02.12.2026) */
+  const ag = t.match(/(?:від|вiд|от|from|с)\s*(\d{2})\s*(?:рок|лет|год|р\.|years|\+|$|[^\d])/i) || t.match(/(\d{2})\s*\+/) || t.match(/(?:вік|возраст|age)\D{0,10}(\d{2})/i), amin = ag ? Math.min(65, Math.max(18, +ag[1])) : 18;
+  if (inc.length) o.main = {countries:inc.join(", "), excC:o.excC.filter(c => !inc.includes(c)), excR:inc.includes("UA") ? o.excR : [], lang:lang ? "52" : "", advantage:true, age_min:amin, age_max:65, gender:""};
+  if (world) o.world = {countries:"WW", excC:[...new Set([...inc, ...o.excC, "BY", "TW", "SG"])].filter(c => c !== "RU")   /* RU у Meta заборонено і включати, і виключати (2446909) — там реклама й так не показується */, excR:[], lang:lang || inc.includes("UA") ? "52" : "", advantage:true, age_min:amin, age_max:65, gender:""};
   if (!o.main && o.world) { o.main = Object.assign({}, o.world, {excC:[...new Set([...o.excC, "BY", "TW", "SG"])].filter(c => c !== "RU")}); delete o.world; }
   return o; }
 function bdGoalParse(s){ const t = String(s || "").toLowerCase().replace(/ /g, " "), g = {}, tom = bdTomorrow(), num = x => +String(x).replace(/\s/g, "");
