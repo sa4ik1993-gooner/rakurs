@@ -513,7 +513,8 @@ function renderAsst(){
   if (open) { el.innerHTML = asstHTML(); const b = $("asst-b"); if (b) b.scrollTop = b.scrollHeight; if (!asstWas) enter(el); } else el.innerHTML = "";
   asstWas = open; $("fab").hidden = open;
 }
-function render(){ renderShell(); renderView(); renderOverlay(); renderAsst(); }
+/* C24: сбой одного блока не должен держать окно открытым — каждая часть рисуется отдельно, ошибка видна в консоли и тостом */
+function render(){ [renderShell, renderView, renderOverlay, renderAsst].forEach(fn => { try { fn(); } catch (e) { console.error("render " + fn.name, e); try { toast(L("Частину екрана не вдалося показати — оновіть сторінку","Часть экрана не удалось показать — обновите страницу")); } catch (x) {} } }); }
 let toastTimer;
 function toast(text){ const el = $("toast"); el.textContent = text; el.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.hidden = true; }, 2600); }
 const okT = () => L("Виконано і записано в журнал","Выполнено и записано в журнал");

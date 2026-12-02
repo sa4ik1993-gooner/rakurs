@@ -51,7 +51,7 @@ function prLoad(p){ if (!prOn(p)) return; const x = prOf(p), fx = fxOf(p), r = x
 /* ---------- рекламные аккаунты: какой кампании какой аккаунт ----------
    Аккаунт кампании берётся из строк статистики (колонка account_id, schema_history.sql). Если у проекта один аккаунт — все кампании его. */
 const PR_CH = ["meta", "gg", "tt", "tga"];
-const prAccs = (p, ch) => { const c = !ch || ch === "meta" ? p.meta.conn || {} : ((p.ads || {})[ch] || {}); return c.accounts && c.accounts.length ? c.accounts : c.account ? [c.account] : []; };
+const prAccs = (p, ch) => { const c = !ch || ch === "meta" ? (p.meta || {}).conn || {} : ((p.ads || {})[ch] || {}); return c.accounts && c.accounts.length ? c.accounts : c.account ? [c.account] : []; };
 function prAccMap(p, x){ const one = {}; PR_CH.forEach(ch => { const a = prAccs(p, ch); if (a.length === 1) one[ch] = String(a[0].id); });
   const out = {}, page = i => Promise.resolve(sb.from("ad_metrics").select("campaign_id,account_id").eq("project_id", p.id).gte("day", x.r.p1).lte("day", x.r.d2).range(i * 1000, i * 1000 + 999))
     .then(res => { if (res.error) { x.am = {err:res.error.message}; return; } const d = res.data || []; d.forEach(o => { if (o.account_id) out[o.campaign_id] = String(o.account_id); });
