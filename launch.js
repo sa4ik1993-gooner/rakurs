@@ -3,7 +3,7 @@
    Остальное платформа подставляет сама — из прошлого запуска, последней группы аккаунта, проекта — и показывает сводкой;
    «Изменить настройки» открывает все поля. Всё создаётся выключенным (PAUSED) со стартом на следующий день в 00:40 по Киеву;
    включает человек. Номера созданного хранятся в BD.run: если шаг упал, «Продолжить» начинает с него. */
-const BD = {open:null, form:null, run:null, busy:false, err:"", step:"", files:{}, adv:false, px:{}, pxLast:{}, tx:{}, dr:{state:"", notes:[]}};
+const BD = {open:null, form:null, run:null, busy:false, err:"", step:"", files:{}, adv:false, px:{}, pxLast:{}, tx:{}, dr:{state:"", notes:[]}, lib:{key:"", items:null, err:"", bad:false}};
 const BD_EVENTS = () => [["lead",L("Лід (Lead) — заявка на сайті","Лид (Lead) — заявка на сайте")],["reg",L("Реєстрація (CompleteRegistration)","Регистрация (CompleteRegistration)")],["sub",L("Підписка на сайті (Subscribe) — реєстрація на вебінар","Подписка на сайте (Subscribe) — регистрация на вебинар")],["buy",L("Покупка (Purchase)","Покупка (Purchase)")],["lpv",L("Перегляди сторінки — без пікселя","Просмотры страницы — без пикселя")]];
 const BD_CTA = [["LEARN_MORE","Learn more"],["SIGN_UP","Sign up"],["REGISTER_NOW","Register now"],["APPLY_NOW","Apply now"],["GET_OFFER","Get offer"],["SUBSCRIBE","Subscribe"],["CONTACT_US","Contact us"],["SHOP_NOW","Shop now"],["WATCH_MORE","Watch more"]];
 const bdLatin = s => String(s || "").split("").map(c => { const l = c.toLowerCase(); return TRL[l] !== undefined ? (c === l ? TRL[l] : TRL[l].charAt(0).toUpperCase() + TRL[l].slice(1)) : c; }).join("").replace(/[^A-Za-z0-9_.\-]+/g, "_").replace(/_+/g, "_").replace(/^_|_$/g, "").slice(0, 120);
@@ -133,10 +133,50 @@ async function bdDrive(){ const F0 = BD.form, p = P(), f = F(); if (!F0 || !p ||
   const n = bdAddMedia(fs.map(x => ({t:"drive", id:x.id, name:x.name, kind:x.kind, w:x.w, h:x.h, size:x.size, key:"d:" + x.id})));
   if (f) bdToCrs(f, F0);
   BD.dr = {state:"ok", notes:r.notes || [], found:(r.files || []).length, added:n}; if (f) { f.links = F0.links; save(); } render(); }
+/* Перезапуск: бібліотека креативів акаунта. Хіро судить кожен за 90 днів і за 7: робочий, вигорів, дорогий, мало даних — з причиною. */
+function bdLibLoad(p){ const F0 = BD.form, key = F0.account; if (!key || BD.lib.key === key) return;
+  const L0 = BD.lib = {key, items:null, err:"", bad:false};
+  mtCall({action:"b_library", project_id:p.id, account_id:key}).then(r => { if (BD.lib !== L0) return;
+    if (!r.ok) { L0.items = []; L0.err = r.error === "action" ? bdDrNote({error:"old"}) : mtErr(r); L0.key = ""; console.warn("b_library", r); }
+    else { L0.items = r.items || []; L0.nostats = r.stats === false; L0.no7 = r.stats7 === false; L0.cut = !!r.cut; L0.skipped = r.skipped || 0; }
+    bdLibAuto(); render(); }).catch(e => { if (BD.lib !== L0) return; L0.items = []; L0.err = String((e && e.message) || e); L0.key = ""; console.error("b_library", e); render(); }); }
+function bdLibT(){ const f = F(), p = P(), t = f && p ? fT(f, p).cap : 0, it = BD.lib.items || [], S = it.reduce((a, x) => a + x.spend, 0), R = it.reduce((a, x) => a + x.res, 0);
+  return t > 0 ? t : R ? S / R : 0; }
+function bdLibJudge(x, T){ const cur = ((bdAccs(bdConn(P())).find(a => a.id === BD.form.account)) || {}).currency || "USD", m = v => bdM(v, cur), c = x.res ? x.spend / x.res : 0, c7 = x.res7 ? x.spend7 / x.res7 : 0;
+  if (BD.lib.nostats) return {v:"few", t:L("Meta не віддала статистику — оцінити не можу","Meta не отдала статистику — оценить не могу")};
+  if (!T) return {v:"few", t:L("немає цілі по ліду — не з чим порівняти","нет цели по лиду — не с чем сравнить")};
+  if (x.res < 2 && x.spend < 1.5 * T) return {v:"few", t:x.spend ? L("мало даних: витрачено ","мало данных: потрачено ") + m(x.spend) + (x.res ? ", 1 лід" : "") : L("за 90 днів не крутився","за 90 дней не крутился")};
+  if (!x.res) return {v:"bad", t:m(x.spend) + L(" без лідів"," без лидов")};
+  if (c > 1.5 * T) return {v:"bad", t:x.res + L(" лідів по "," лидов по ") + m(c) + L(" при цілі "," при цели ") + m(T)};
+  if (!BD.lib.no7 && x.spend7 >= T && (!x.res7 || c7 > 1.5 * c)) return {v:"burn", t:L("за 7 днів ","за 7 дней ") + (x.res7 ? L("лід ","лид ") + m(c7) + L(" проти "," против ") + m(c) + L(" за 90"," за 90") : m(x.spend7) + L(" без лідів"," без лидов"))};
+  if (x.freq >= 3.5) return {v:"burn", t:L("частота ","частота ") + x.freq + L(" — аудиторія вже бачила його багато разів"," — аудитория уже видела его много раз")};
+  return {v:"good", t:x.res + L(" лідів по "," лидов по ") + m(c) + L(" при цілі "," при цели ") + m(T)}; }
+const bdLibId = x => "l" + x.key;
+function bdLibAdd(x){ const F0 = BD.form; if (F0.ads.some(a => a.id === bdLibId(x))) return;
+  const nm = bdLatin(bdBase(x.names[0] || x.key)) || x.key, src = {t:"lib", vid:x.video_id, hash:x.hash, thumb:x.thumb, fname:x.names[0] || "", key:"l:" + x.key};
+  const story = x.story_video_id || x.story_hash ? {t:"lib", vid:x.story_video_id, hash:x.story_hash, fname:"", key:"l:" + (x.story_video_id || x.story_hash)} : null;
+  F0.ads.push({id:bdLibId(x), on:true, name:nm, pk:bdPairKey(nm), type:x.kind === "video" ? "video" : "img", text:x.body || "", auto:x.body ? (x.names[0] || nm) : "", noauto:true, own:false, src, story, solo:false, custom:true}); }
+/* Сам відмічає робочі (до 5, найдешевший лід першим) — один раз; далі людина додає чи прибирає. */
+function bdLibAuto(){ const F0 = BD.form; if (!F0 || F0.mode !== "re" || F0.libSet || !BD.lib.items) return; const T = bdLibT();
+  BD.lib.items.map(x => ({x, j:bdLibJudge(x, T)})).filter(o => o.j.v === "good").sort((a, b) => a.x.spend / a.x.res - b.x.spend / b.x.res).slice(0, 5).forEach(o => bdLibAdd(o.x));
+  F0.libSet = true; }
+function bdLibBlock(dis){ const F0 = BD.form, Lb = BD.lib; if (F0.mode !== "re") return "";
+  if (Lb.items === null) return `<p class="sub" role="status">${L("Хіро дивиться креативи цього акаунта за 90 днів…","Хиро смотрит креативы этого аккаунта за 90 дней…")}</p>`;
+  if (Lb.err) return `<p class="mterr">${esc(Lb.err)}</p>`;
+  if (!Lb.items.length) return `<p class="sub">${L("В акаунті ще немає креативів з оголошень — це новий запуск: дай посилання на файли нижче.","В аккаунте еще нет креативов из объявлений — это новый запуск: дай ссылки на файлы ниже.")}</p>`;
+  const T = bdLibT(), all = Lb.items.map(x => ({x, j:bdLibJudge(x, T)})), cnt = v => all.filter(o => o.j.v === v).length, ord = {good:0, burn:1, few:2, bad:3};
+  const tag = {good:["good", L("робочий","рабочий")], burn:["warn", L("вигорів","выгорел")], few:["mute", L("мало даних","мало данных")], bad:["crit", L("дорогий","дорогой")]};
+  const shown = all.filter(o => Lb.bad || o.j.v !== "bad").sort((a, b) => ord[a.j.v] - ord[b.j.v] || b.x.res - a.x.res || b.x.spend - a.x.spend).slice(0, 30);
+  const row = o => { const x = o.x, on = F0.ads.some(a => a.id === bdLibId(x)), t = tag[o.j.v];
+    return `<label class="bdlib${on ? " on" : ""}"><input type="checkbox" data-act="bdLib" data-v="${esc(x.key)}"${on ? " checked" : ""}${dis}>${x.thumb ? `<img src="${esc(x.thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<span class="bdlib-ph">${x.kind === "video" ? "▶" : "▣"}</span>`}
+      <span class="bdlib-t"><b class="nm">${esc(x.names[0] || x.key)}</b>${pill(t[0], t[1])}${x.active ? pill("mute", L("крутиться зараз","крутится сейчас")) : ""}<small class="sub">${esc(o.j.t)}${x.story_video_id || x.story_hash ? L(" · стрічка + сторіс"," · лента + сторис") : ""}</small></span></label>`; };
+  return `<div class="bdlibs"><p class="sub"><b>${L("Хіро перевірив ","Хиро проверил ")}${all.length}${L(" креативів акаунта за 90 днів:"," креативов аккаунта за 90 дней:")}</b> ${L("робочих ","рабочих ")}${cnt("good")}, ${L("вигоріли ","выгорели ")}${cnt("burn")}, ${L("дорогі ","дорогие ")}${cnt("bad")}, ${L("мало даних ","мало данных ")}${cnt("few")}.${Lb.nostats || Lb.no7 ? " " + L("⚠️ Статистику за ","⚠️ Статистику за ") + (Lb.nostats ? "90" : "7") + L(" днів Meta не віддала — вердикти неповні."," дней Meta не отдала — вердикты неполные.") : ""}${Lb.cut ? " " + L("Акаунт великий: показую останні ~600 оголошень.","Аккаунт большой: показываю последние ~600 объявлений.") : ""}${Lb.skipped ? " " + L("Каруселі й пости сторінки (","Карусели и посты страницы (") + Lb.skipped + L(") тут не показую — окремого файлу в них немає.",") тут не показываю — отдельного файла в них нет.") : ""} ${cnt("good") ? L("Відмітив робочі — перезапускаємо їх з новою аудиторією чи бюджетом. Вигорілі краще не брати або дати з новим першим кадром.","Отметил рабочие — перезапускаем их с новой аудиторией или бюджетом. Выгоревшие лучше не брать или дать с новым первым кадром.") : L("Робочих немає — візьми нові креативи нижче або «мало даних» на перевірку.","Рабочих нет — возьми новые креативы ниже или «мало данных» на проверку.")}</p>
+    ${shown.map(row).join("")}${cnt("bad") ? `<p class="sub"><button type="button" class="lnk" data-act="bdLibBad"${dis}>${Lb.bad ? L("Сховати дорогі","Скрыть дорогие") : L("Показати дорогі","Показать дорогие") + " (" + cnt("bad") + ")"}</button></p>` : ""}</div>`; }
 /* Хіро перевіряє формати: стрічка — 1:1 або 4:5, сторіс і Reels — 9:16. Пара «стрічка + сторіс» або один універсальний (1:1 / 4:5). */
 const bdRatio = s => s && s.w && s.h ? s.w / s.h : 0;
 const bdFmtN = r => !r ? "" : r > 1.6 ? "16:9" : r > 1.1 ? L("горизонтальний","горизонтальный") : r >= 0.95 ? "1:1" : r >= 0.75 ? "4:5" : r >= 0.62 ? "2:3" : "9:16";
-function bdFmtCheck(a){ const m = bdFmtN(bdRatio(a.src)), st = a.story ? bdFmtN(bdRatio(a.story)) : "", feed = x => x === "1:1" || x === "4:5";
+function bdFmtCheck(a){ if (a.src && a.src.t === "lib") return {ok:true, t:a.story ? L("стрічка + сторіс — як крутилось в акаунті","лента + сторис — как крутилось в аккаунте") : L("уже крутився в акаунті — Meta його приймала","уже крутился в аккаунте — Meta его принимала")};
+  const m = bdFmtN(bdRatio(a.src)), st = a.story ? bdFmtN(bdRatio(a.story)) : "", feed = x => x === "1:1" || x === "4:5";
   if (!m || (a.story && !st)) return {ok:null, t:L("формат не визначено","формат не определён")};
   if (a.story) { const bad = [!feed(m) && L("стрічка ","лента ") + m + L(" — потрібно 1:1 або 4:5"," — нужно 1:1 или 4:5"), st !== "9:16" && L("сторіс ","сторис ") + st + L(" — потрібно 9:16"," — нужно 9:16")].filter(Boolean);
     return bad.length ? {ok:false, t:bad.join("; ")} : {ok:true, t:m + " + 9:16"}; }
@@ -159,7 +199,7 @@ const bdDrNote = n => ({none:L("Встав посилання на файл аб
 /* ---------- форма ---------- */
 function bdInit(f, p){ const date = bdTomorrow(), c = bdConn(p), last = f.launch || p.launch || {}, accs = bdAccs(c), pages = bdPages(c), daily = Math.round(fT(f, p).bud / 30), u = utmLvl(p, f);
   BD.px = {}; BD.pxLast = {}; BD.tx = {}; BD.dr = {state:"", notes:[]}; BD.adv = false; BD.run = null; BD.err = ""; BD.step = ""; BD.files = {};
-  BD.form = {account:accs.some(a => a.id === last.account) ? last.account : (accs[0] || {}).id || "", page:pages.some(a => a.id === last.page) ? last.page : (pages[0] || {}).id || "",
+  BD.form = {mode:(f.builds || []).length || (f.launch || {}).account ? "re" : "new", libSet:false, account:accs.some(a => a.id === last.account) ? last.account : (accs[0] || {}).id || "", page:pages.some(a => a.id === last.page) ? last.page : (pages[0] || {}).id || "",
     pixel:last.pixel || (c && c.pixel ? c.pixel.id : ""), pixelSet:!!last.pixel, event:last.event || "lead", eventSet:!!last.event,
     name:bdName(f, p, date), budget:last.budget || (daily >= 5 ? daily : 20), link:bdUrl((f.lands[0] || {}).url), utm:u.v,
     countries:"UA", lang:"", advantage:true, age_min:18, age_max:65, gender:"", aud:"",
@@ -206,13 +246,17 @@ function bdForm(f, p, c){ const F0 = BD.form, accs = bdAccs(c), pages = bdPages(
   /* 1. креативы */
   const fmt = a => (a.type === "img" ? L("картинка","картинка") : L("відео","видео")) + (a.story ? L(": стрічка + сторіс",": лента + сторис") : "");
   const chk = a => { const c = bdFmtCheck(a); return `<small class="sub bdfmt${c.ok === false ? " bad" : ""}">${c.ok === false ? "⚠️ " : c.ok ? "✓ " : ""}${esc(c.t)}</small>`; };
-  const from = a => a.src.t === "drive" ? L("Диск","Диск") : a.src.t === "store" ? L("файли воронки","файлы воронки") : L("з комп’ютера","с компьютера");
+  const from = a => a.src.t === "lib" ? L("бібліотека акаунта","библиотека аккаунта") : a.src.t === "drive" ? L("Диск","Диск") : a.src.t === "store" ? L("файли воронки","файлы воронки") : L("з комп’ютера","с компьютера");
   const ads = F0.ads.map(a => `<div class="bda${a.on ? "" : " off"}"><div class="row sp"><label class="row"><input type="checkbox" data-bd="ad:${a.id}:on"${a.on ? " checked" : ""}${dis}> <b class="nm">${esc(a.name || "—")}</b></label><span class="row">${done(a.id) ? pill("good", L("створено","создано")) : ""}${pill(a.story ? "good" : "mute", fmt(a))}<small class="sub">${from(a)}</small>${a.custom && !done(a.id) ? del("bdAdDel", a.id) : ""}</span></div>${chk(a)}
       ${!a.on ? "" : a.own ? `<div class="field w"><textarea rows="3" data-bd="ad:${a.id}:text" aria-label="${L("Текст цього оголошення","Текст этого объявления")}"${dis}>${esc(a.text)}</textarea><span class="sub"><button type="button" class="lnk" data-act="bdAdOwn" data-id="${a.id}" data-v="0"${dis}>${L("повернути спільний текст","вернуть общий текст")}</button></span></div>`
         : `<span class="sub">${a.auto ? L("Текст — як у минулому оголошенні «","Текст — как в прошлом объявлении «") + esc(a.auto) + "»" : L("Текст — спільний","Текст — общий")} · <button type="button" class="lnk" data-act="bdAdOwn" data-id="${a.id}" data-v="1"${dis}>${a.auto ? L("змінити","изменить") : L("свій текст","свой текст")}</button>${a.auto ? ` · <button type="button" class="lnk" data-act="bdAdOwn" data-id="${a.id}" data-v="c"${dis}>${L("спільний","общий")}</button>` : ""}</span>`}
       ${BD.adv && a.on ? `<div class="field"><label for="bd-an-${a.id}">${L("Назва (у мітку utm_content)","Название (в метку utm_content)")}</label><input id="bd-an-${a.id}" data-bd="ad:${a.id}:name" value="${esc(a.name)}"${dis}></div>` : ""}</div>`).join("");
   const dr = BD.dr, drMsg = dr.state === "load" ? `<p class="sub" role="status">${L("Шукаємо файли на Диску…","Ищем файлы на Диске…")}</p>` : (dr.state === "ok" ? `<p class="sub">${L("Знайдено файлів: ","Найдено файлов: ")}${dr.found}${dr.added < dr.found ? L(" (нових: "," (новых: ") + dr.added + ")" : ""}.</p>` : "") + (dr.notes || []).map(n => `<p class="mterr">${n.link ? `<span class="nm">${esc(n.link.slice(0, 70))}</span> — ` : ""}${esc(bdDrNote(n))}</p>`).join("");
-  const s1 = `<div class="bdq"><b class="bdn">1 · ${L("Креативи","Креативы")}</b>
+  if (F0.mode === "re") bdLibLoad(p);
+  const s0 = `<div class="bdq"><b class="bdn">${L("Що запускаємо?","Что запускаем?")}</b>
+      <div class="opts">${chip("bdMode", "new", L("Новий запуск — свої креативи","Новый запуск — свои креативы"), F0.mode === "new")}${chip("bdMode", "re", L("Перезапуск — з даних акаунта","Перезапуск — из данных аккаунта"), F0.mode === "re")}</div>
+      <span class="sub">${F0.mode === "re" ? L("Хіро бере креативи, що вже крутились у цьому акаунті, і відбирає за результатами. Нові файли теж можна додати.","Хиро берет креативы, которые уже крутились в этом аккаунте, и отбирает по результатам. Новые файлы тоже можно добавить.") : L("Воронку ще не тестили: даєш креативи посиланням чи файлами — і все.","Воронку еще не тестили: даешь креативы ссылкой или файлами — и все.")}</span></div>`;
+  const s1 = `<div class="bdq"><b class="bdn">1 · ${L("Креативи","Креативы")}</b>${bdLibBlock(dis)}
       <div class="field w"><textarea id="bd-links" data-bd="links" rows="2" placeholder="${L("Посилання на файли або папку Google Диска — кожне з нового рядка","Ссылки на файлы или папку Google Диска — каждая с новой строки")}"${dis}>${esc(F0.links)}</textarea>
         <span class="sub">${L("Доступ до файлів — «Усі, хто має посилання». Відео Meta забирає з Диска сама. Версію для сторіс (вертикальну або з «_s_» у назві) платформа сама з’єднає з основною.","Доступ к файлам — «Все, у кого есть ссылка». Видео Meta забирает с Диска сама. Версию для сторис (вертикальную или с «_s_» в названии) платформа сама соединит с основной.")}</span></div>
       <div class="row"><button type="button" class="btn btn--sm btn--solid" data-act="bdDrive"${dis}>${L("Знайти файли","Найти файлы")}</button><label class="btn btn--sm"><input type="file" hidden multiple accept="image/*,video/*" data-bdm="1"${dis}>${L("або обрати з комп’ютера","или выбрать с компьютера")}</label></div>
@@ -268,7 +312,7 @@ function bdForm(f, p, c){ const F0 = BD.form, accs = bdAccs(c), pages = bdPages(
       <div class="field"><label for="bd-account">${L("Рекламний акаунт","Рекламный аккаунт")}</label><select id="bd-account" data-bd="account"${lock}>${accs.map(a => `<option value="${esc(a.id)}"${a.id === F0.account ? " selected" : ""}>${esc(a.name && a.name !== a.id ? a.name + " · " + a.id : a.id)}${a.currency ? " · " + esc(a.currency) : ""}</option>`).join("")}</select>${R.campaign_id ? `<span class="sub">${L("Кампанію вже створено в цьому акаунті — змінити його не можна.","Кампания уже создана в этом аккаунте — сменить его нельзя.")}</span>` : ""}</div>
       <div class="field"><label for="bd-link">${L("Лендинг","Лендинг")}</label><input id="bd-link" data-bd="link" value="${esc(F0.link)}" list="bd-lands" placeholder="https://"${dis}><datalist id="bd-lands">${lands.map(x => `<option value="${esc(x)}">`).join("")}</datalist></div>
     </div>
-    ${bdTgtHead()}${BD.tgt && BD.tgt.mode === "ad" ? "" : bdGoalBlock(f, p, cur, dis)}${s1}${s2}${BD.tgt && BD.tgt.mode === "ad" ? "" : s3}${sum}${adv}
+    ${bdTgtHead()}${BD.tgt && BD.tgt.mode === "ad" ? "" : bdGoalBlock(f, p, cur, dis)}${s0}${s1}${s2}${BD.tgt && BD.tgt.mode === "ad" ? "" : s3}${sum}${adv}
     ${errs.length && !BD.busy ? `<p class="sub">${L("Ще потрібно: ","Еще нужно: ")}${esc(errs.join(", "))}.</p>` : ""}
     ${BD.err ? `<p class="mterr" role="alert">${esc(BD.err)}</p>` : ""}
     ${BD.busy ? `<p class="sub" role="status">${esc(BD.step)}</p>` : ""}
@@ -284,6 +328,7 @@ async function bdBlob(a, part){ const k = a.id + (part ? ":s" : ""), src = part 
    забирать видео с Диска и идти дальше: так все ролики обрабатываются одновременно, а не по очереди. */
 async function bdUp(a, part, x, kick){ const src = part ? a.story : a.src, K = n => (part ? "s_" : "") + n, nm = a.name + (part ? "_s" : "");
   if (x[K("hash")] || x[K("picture")]) return;
+  if (src.t === "lib") { if (a.type !== "video") { x[K("hash")] = src.hash; return; } x[K("video_id")] = src.vid; x[K("uploaded")] = true; }   /* вже є в акаунті — беремо як є */
   if (a.type !== "video") { if (kick) return;
     if (src.t === "drive") { x[K("hash")] = (await bdStep({action:"b_image_url", drive_id:src.id, name:nm}, L("Беремо картинку з Диска: ","Берем картинку с Диска: ") + nm)).hash; return; }
     const img = await bdBlob(a, part); if (img.size > 8 * 1048576) throw {error:"bad", detail:L("картинка більша за 8 МБ: ","картинка больше 8 МБ: ") + a.name};
@@ -336,6 +381,10 @@ Object.assign(ACT, {
   bdClose(){ if (BD.busy) return false; BD.open = null; BD.run = null; BD.tgt = null; BD.files = {}; BD.err = ""; },
   bdRun(){ bdRunAll(); return false; },
   bdDrive(){ bdDrive(); return false; },
+  bdMode(d){ const F0 = BD.form; if (!F0 || F0.mode === d.v) return false; F0.mode = d.v; if (d.v === "re") bdLibAuto(); else F0.ads = F0.ads.filter(a => !a.src || a.src.t !== "lib"); },
+  bdLib(d){ const F0 = BD.form, x = (BD.lib.items || []).find(i => i.key === d.v); if (!F0 || !x) return false; F0.libSet = true;
+    if (F0.ads.some(a => a.id === bdLibId(x))) F0.ads = F0.ads.filter(a => a.id !== bdLibId(x)); else bdLibAdd(x); },
+  bdLibBad(){ BD.lib.bad = !BD.lib.bad; },
   bdAdv(){ BD.adv = !BD.adv; },
   bdAud(d){ const f = F(), p = P(), v = f && p && BD.form ? bdAuds(f, p).find(a => a.k === d.v) : null; if (!v) return false; bdAudSet(v); },
   bdVar(d){ const f = F(), v = f && BD.form ? bdVariants(f).find(x => x.k === d.v) : null; if (!v) return false; bdVarSet(v); BD.form.textSet = true; },
@@ -372,7 +421,7 @@ document.addEventListener("change", e => { const t = e.target; if (!t.dataset ||
   if (k.indexOf("ad:") === 0) { const [, id, fk] = k.split(":"), a = BD.form.ads.find(x => x.id === id); if (!a) return; if (fk === "on") a.on = t.checked; else if (fk === "name") { a.name = bdLatin(t.value); if (!a.own) { a.auto = ""; bdAdTexts(); } } else a[fk] = t.value; render(); return; }
   BD.form[k] = t.type === "checkbox" ? t.checked : t.value; if (k === "name" || k === "adset") BD.form[k] = t.value ? t.value : "";
   if (k === "utm") BD.form.utm = utmClean(t.value);
-  if (k === "account") { BD.form.pixel = ""; BD.form.pixelSet = false; BD.form.eventSet = false; BD.run = null; } if (k === "pixel") BD.form.pixelSet = true; if (k === "event") BD.form.eventSet = true;
+  if (k === "account") { BD.form.ads = BD.form.ads.filter(a => !a.src || a.src.t !== "lib"); BD.form.libSet = false; BD.form.pixel = ""; BD.form.pixelSet = false; BD.form.eventSet = false; BD.run = null; } if (k === "pixel") BD.form.pixelSet = true; if (k === "event") BD.form.eventSet = true;
   if (k === "countries" || k === "lang" || k === "advantage" || k === "age_min" || k === "age_max" || k === "gender") BD.form.aud = "";
   if (k === "link") BD.form.link = bdUrl(t.value);
   if (k === "text") save();

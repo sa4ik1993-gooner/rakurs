@@ -558,6 +558,7 @@ h1[tabindex="-1"]:focus,h2[tabindex="-1"]:focus,#view[tabindex="-1"]:focus,.moda
 #bd .bda .row{flex-wrap:wrap;gap:var(--s-2);align-items:center;min-width:0}
 #bd .bda b.mono{overflow-wrap:anywhere}
 #bd .bda .bdfmt{display:block;margin-top:var(--s-1)}#bd .bda .bdfmt.bad{color:var(--bad)}
+#bd .bdlibs{display:grid;gap:var(--s-2);margin-bottom:var(--s-3)}#bd .bdlib{display:flex;gap:var(--s-2);align-items:center;padding:var(--s-2);border:1px solid var(--line);border-radius:10px;cursor:pointer;min-width:0}#bd .bdlib.on{border-color:var(--ink)}#bd .bdlib img,#bd .bdlib .bdlib-ph{width:48px;height:48px;flex:none;border-radius:6px;object-fit:cover;background:var(--line);display:grid;place-items:center}#bd .bdlib-t{display:flex;flex-wrap:wrap;gap:4px var(--s-2);align-items:center;min-width:0}#bd .bdlib-t small{flex-basis:100%}#bd .bdlib-t b{overflow-wrap:anywhere}
 #bd .bdvs{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:var(--s-2)}
 #bd .bdv{display:flex;flex-direction:column;gap:var(--s-1);text-align:left;border:1px solid var(--line);background:var(--paper);color:inherit;padding:var(--s-2) var(--s-3);border-radius:var(--r-control);cursor:pointer;min-width:0;font:inherit}
 #bd .bdv:hover{border-color:var(--line-strong)}
