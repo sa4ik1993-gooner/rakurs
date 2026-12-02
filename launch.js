@@ -542,8 +542,8 @@ function bdGoalGeo(t){ const o = {}, ex = /(без|крім|окрім|кром�
   const world = /весь світ|всього світу|всего мира|весь мир|worldwide|по всьому світу|по всему миру/i.test(inT), inc = cc(inT.replace(/укр(аїнськ|аинск)?\w*\s*(мов|язык|язик)\w*/gi, " ")), lang = /укр(аїнськ\w*|аинск\w*|\.)?\s*(мов|язык|язик)|українською|на украинском|ukrainian/i.test(t);
   o.excR = BD_OBL.filter(x => new RegExp(x[0], "i").test(exT)).map(x => x[1]); o.excC = cc(exT).filter(c => !inc.includes(c) || !o.excR.length);
   if (inc.length) o.main = {countries:inc.join(", "), excC:o.excC.filter(c => !inc.includes(c)), excR:inc.includes("UA") ? o.excR : [], lang:lang ? "52" : "", advantage:!lang, age_min:18, age_max:65, gender:""};
-  if (world) o.world = {countries:"WW", excC:[...new Set([...inc, ...o.excC, "BY"])].filter(c => c !== "RU")   /* RU у Meta заборонено і включати, і виключати (2446909) — там реклама й так не показується */, excR:[], lang:lang || inc.includes("UA") ? "52" : "", advantage:false, age_min:18, age_max:65, gender:""};
-  if (!o.main && o.world) { o.main = Object.assign({}, o.world, {excC:[...new Set([...o.excC, "BY"])].filter(c => c !== "RU")}); delete o.world; }
+  if (world) o.world = {countries:"WW", excC:[...new Set([...inc, ...o.excC, "BY", "TW", "SG"])].filter(c => c !== "RU")   /* RU у Meta заборонено і включати, і виключати (2446909) — там реклама й так не показується */, excR:[], lang:lang || inc.includes("UA") ? "52" : "", advantage:false, age_min:18, age_max:65, gender:""};
+  if (!o.main && o.world) { o.main = Object.assign({}, o.world, {excC:[...new Set([...o.excC, "BY", "TW", "SG"])].filter(c => c !== "RU")}); delete o.world; }
   return o; }
 function bdGoalParse(s){ const t = String(s || "").toLowerCase().replace(/ /g, " "), g = {}, tom = bdTomorrow(), num = x => +String(x).replace(/\s/g, "");
   const m = t.match(/(\d[\d ]*)\s*(лід|лид|реєстр|регистр|заяв|підпис|подпис|оплат|продаж|покуп|брон)/);
