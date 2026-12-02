@@ -428,7 +428,7 @@ async function bdRunAll(){ const f = F(), p = P(), F0 = BD.form, c = bdConn(p); 
     R.sets = R.sets || (R.fixed ? {main:R.adset_id} : {});
     for (const g of G) { if (R.sets[g.k]) continue; const S = g.s;
       R.sets[g.k] = (await bdStep({action:"b_adset", campaign_id:R.campaign_id, name:many ? bdAdset(S) : adset, event:F0.event, daily_budget:gb, start_time:start,
-        countries:String(S.countries || "").toUpperCase().split(/[^A-Z]+/).filter(x => x.length === 2), exclude_countries:S.excC || [], exclude_regions:(S.excR || []).map(n => ({name:n, cc:"UA"})), locales:S.lang ? [+S.lang] : [], advantage:!!S.advantage, age_min:+S.age_min || 18, age_max:+S.age_max || 65, gender:S.gender || ""},
+        countries:String(S.countries || "").toUpperCase().split(/[^A-Z]+/).filter(x => x.length === 2), exclude_countries:S.excC || [], exclude_regions:(S.excR || []).map(n => { const o = BD_OBL.find(x => x[1] === n); return {name:n, alt:o ? (/Crimea/.test(n) ? "Крим" : o[2] + " область") : "", cc:"UA"}; }), locales:S.lang ? [+S.lang] : [], advantage:!!S.advantage, age_min:+S.age_min || 18, age_max:+S.age_max || 65, gender:S.gender || ""},
         L("Створюємо групу оголошень","Создаем группу объявлений") + (many ? " «" + g.label + "»…" : "…"))).id; }
     R.adset_id = R.sets[G[0].k];
     for (const a of on) { const x = R.ads[a.id] = R.ads[a.id] || {}; if (x.ad_id) continue; await bdUp(a, "", x, true); if (a.story) await bdUp(a, "s", x, true); }
