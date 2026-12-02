@@ -529,7 +529,7 @@ const bdDayAdd = (d, k) => { const [y, m, dd] = d.split("-").map(Number); return
 const bdDayDiff = (a, b) => Math.round((Date.parse(a + "T00:00:00Z") - Date.parse(b + "T00:00:00Z")) / 864e5);
 /* C33. Гео з цілі словами (Дмитрій, 02.12.2026: «ГЕО Україна без харківської, запорізької, дніпр, херсонської області; укр мова в налаштуваннях;
    можна гео всього світу з укр мовою»). Області — назвами для пошуку в Meta (ключі регіонів шукає сервер), країни — кодами. */
-const BD_OBL = [["харків|харьков|kharkiv", "Kharkiv Oblast", "Харківська"], ["запоріж|запорож|zaporiz", "Zaporizhzhia Oblast", "Запорізька"], ["дніпр|днепр|dnipro", "Dnipropetrovsk Oblast", "Дніпропетровська"],
+const BD_OBL = [["харків|харьков|kharkiv", "Kharkiv Oblast", "Харківська"], ["запоріж|запоріз|запорож|запороз|zaporiz", "Zaporizhzhia Oblast", "Запорізька"], ["дніпр|днепр|dnipro", "Dnipropetrovsk Oblast", "Дніпропетровська"],
   ["херсон|kherson", "Kherson Oblast", "Херсонська"], ["донец|донеч|donetsk", "Donetsk Oblast", "Донецька"], ["луган|луганс|luhansk", "Luhansk Oblast", "Луганська"], ["сумськ|сумск|сумщ|sumy", "Sumy Oblast", "Сумська"],
   ["черніг|черниг|chernihiv", "Chernihiv Oblast", "Чернігівська"], ["микола|никола|mykolaiv", "Mykolaiv Oblast", "Миколаївська"], ["одес|odes", "Odessa Oblast", "Одеська"], ["крим|крым|crimea", "Crimea", "Крим"],
   ["полтав|poltava", "Poltava Oblast", "Полтавська"], ["київськ|киевск|kyiv oblast", "Kyiv Oblast", "Київська"]];
