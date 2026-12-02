@@ -55,8 +55,8 @@ function bdAudSet(v){ const F0 = BD.form, s = v.s; F0.countries = s.countries; F
 /* ---------- тексты: варианты из прошлых объявлений аккаунта и с лендинга ---------- */
 const bdBase = n => String(n || "").replace(/\.[A-Za-z0-9]{2,4}$/, "");
 const bdTok = n => bdLatin(bdBase(n)).toLowerCase();
-const bdIsS = n => /(^|_)s(_|$)/.test(bdTok(n));                                   /* «_s_» в названии — вертикальная версия для сторис */
-const bdPairKey = n => bdTok(n).replace(/(^|_)s(?=_|$)/, "").replace(/^_/, "");    /* по нему находим пару «лента + сторис» */
+const bdIsS = n => /(^|_)(s|strs|stories|story)(_|$)/.test(bdTok(n));                                   /* «_s_» в названии — вертикальная версия для сторис */
+const bdPairKey = n => bdTok(n).replace(/(^|_)(s|strs|stories|story|lnta|lenta|feed)(?=_|$)/g, "").replace(/^_+|_+$/g, "");   /* «_lnta» / «_strs» — тоже пара «лента + сторис» */    /* по нему находим пару «лента + сторис» */
 const bdFam = n => bdPairKey(n).replace(/_v\d*$/, "");                             /* ролик без номера версии — по нему подбираем текст */
 const bdM = (n, cur) => dec(n, n >= 100 || Number.isInteger(n) ? 0 : 2) + " " + (cur && cur !== "USD" ? cur : "$");
 function bdTexts(p){ const F0 = BD.form, link = bdUrl(F0.link), key = F0.account + "|" + link; if (BD.tx.key === key) return;
@@ -120,6 +120,7 @@ const bdDims = file => new Promise(ok => { if ((file.type || "").indexOf("video"
   const v = document.createElement("video"), url = URL.createObjectURL(file), end = r => { URL.revokeObjectURL(url); ok(r); };
   v.preload = "metadata"; v.muted = true; v.onloadedmetadata = () => end({w:v.videoWidth || 0, h:v.videoHeight || 0}); v.onerror = () => end({w:0, h:0}); setTimeout(() => end({w:0, h:0}), 4000); v.src = url; });
 async function bdDrive(){ const F0 = BD.form, p = P(), f = F(); if (!F0 || !p || BD.dr.state === "load") return;
+  const ta = document.getElementById("bd-links"); if (ta && ta.value.trim() && !String(F0.links || "").trim()) F0.links = ta.value;   /* вставка, которую форма не успела принять */
   const links = String(F0.links || "").split(/\s+/).filter(Boolean); if (!links.length) { BD.dr = {state:"err", notes:[{error:"none"}]}; return render(); }
   BD.dr = {state:"load", notes:[]}; render();
   const r = await mtCall({action:"b_drive", project_id:p.id, account_id:F0.account, links});
