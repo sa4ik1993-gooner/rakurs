@@ -65,16 +65,24 @@ function bdTexts(p){ const F0 = BD.form, link = bdUrl(F0.link), key = F0.account
   mtCall({action:"b_texts", project_id:p.id, account_id:F0.account, link}).then(r => { tx.past = r.ok ? r.texts || [] : []; if (r.error === "action") tx.old = true; done(); });
   if (/^https:\/\/[^\s.]+\.[^\s]+/.test(link)) mtCall({action:"b_landing", project_id:p.id, account_id:F0.account, url:link}).then(r => { tx.land = r.ok ? r : false; done(); }); else tx.land = false; }
 /* Заготовка текста из того, что написано на лендинге: первый абзац, до четырёх пунктов, призыв. Человек правит её под себя. */
-function bdDraft(l){ if (!l) return null; const heads = l.heads || [], bl = (l.bullets || []).filter(x => x.length <= 120).slice(0, 4), lead = (l.paras || [])[0] || l.desc || "", head = heads[0] || l.title || "";
-  if (!lead && !bl.length) return null;
-  const cta = (l.cta || []).slice().sort((x, y) => y.length - x.length)[0] || {uk:"Реєструйтеся за посиланням", ru:"Регистрируйтесь по ссылке", en:"Sign up via the link"}[l.lang] || "";
-  return {body:[lead || head, bl.map(x => "✔️ " + x).join("\n"), cta ? "👉 " + cta : ""].filter(Boolean).join("\n\n"), title:head.length <= 90 ? head : ""}; }
+/* Обрывок фразы (с маленькой буквы, без начала) в текст не берём: «роки, інша професія…» — кусок отзыва, а не пункт. */
+const bdWhole = x => /^[^a-zа-яёіїєґ]/.test(String(x || "").trim());
+function bdLand(l){ if (!l) return null; const heads = (l.heads || []).filter(bdWhole), paras = (l.paras || []).filter(bdWhole);
+  return {heads, paras, bl:(l.bullets || []).filter(x => x.length <= 120 && bdWhole(x)), desc:bdWhole(l.desc) ? l.desc : "", title:l.title || "",
+    cta:(l.cta || []).slice().sort((x, y) => y.length - x.length)[0] || {uk:"Реєструйтеся за посиланням", ru:"Регистрируйтесь по ссылке", en:"Sign up via the link"}[l.lang] || ""}; }
+/* Чернетки з лендингу: повна (абзац + пункти + заклик) і коротка (заголовок-гачок + 3 пункти + заклик). Людина обирає й править. */
+function bdDrafts(l){ const x = bdLand(l); if (!x) return []; const head = x.heads[0] || x.title || "", lead = x.paras[0] || x.desc || "", cta = x.cta ? "👉 " + x.cta : "", out = [];
+  if (lead || x.bl.length) out.push({k:"land", label:L("Чернетка з лендингу","Черновик с лендинга"), body:[lead || head, x.bl.slice(0, 4).map(b => "✔️ " + b).join("\n"), cta].filter(Boolean).join("\n\n"), title:head.length <= 90 ? head : ""});
+  const hook = [x.heads[1], x.desc, head].find(h => h && h.length <= 140 && h !== lead) || "", b2 = x.bl.slice(x.bl.length > 5 ? 4 : 0, (x.bl.length > 5 ? 4 : 0) + 3);
+  if (hook && b2.length) out.push({k:"land2", label:L("Коротка чернетка з лендингу","Короткий черновик с лендинга"), body:[hook, b2.map(b => "— " + b).join("\n"), cta].filter(Boolean).join("\n\n"), title:(x.heads.find(h => h !== head && h.length <= 60) || (head.length <= 90 ? head : ""))});
+  return out; }
+const bdDraft = l => bdDrafts(l)[0] || null;
 function bdVariants(f){ const v = [], tx = BD.tx, cur = ((bdAccs(bdConn(P())).find(a => a.id === BD.form.account)) || {}).currency || "USD", past = tx.past || [];
   const pv = (t, i) => ({k:"p" + i, label:(t.same ? L("Вже вели на цей лендинг","Уже вели на этот лендинг") : L("З оголошень акаунта","Из объявлений аккаунта")) + (t.res ? " · " + t.res + L(" рез. за "," рез. по ") + bdM(t.spend / t.res, cur) : t.spend ? " · " + L("витрачено ","потрачено ") + bdM(t.spend, cur) : ""), body:t.body, title:t.title || ""});
   if ((f.launch || {}).text) v.push({k:"last", label:L("Минулий запуск воронки","Прошлый запуск воронки"), body:f.launch.text, title:f.launch.headline || ""});
   bdTx(f).own.forEach(o => v.push({k:o.k, label:L("Твій текст","Твой текст"), body:o.body, title:o.title || "", own:true}));
   past.forEach((t, i) => { if (t.same && v.length < 4) v.push(pv(t, i)); });
-  const d = bdDraft(tx.land); if (d) v.push({k:"land", label:L("Чернетка з лендингу","Черновик с лендинга"), body:d.body, title:d.title});
+  bdDrafts(tx.land).forEach(d => v.push(d));
   past.forEach((t, i) => { if (!t.same && v.length < 6) v.push(pv(t, i)); });
   [...new Set(f.crs.map(c => (c.text || "").trim()).filter(Boolean))].slice(0, 2).forEach((t, i) => v.push({k:"c" + i, label:L("З креативів воронки","Из креативов воронки"), body:t, title:""}));
   const seen = {}, del = bdTx(f).del; return v.filter(x => { const b = x.body.trim(); if (!b || seen[b] || (!x.own && del.includes(bdTK(b)))) return false; seen[b] = 1; return true; }); }
@@ -83,13 +91,16 @@ const bdTK = b => String(b || "").replace(/\s+/g, " ").trim().slice(0, 200);
 function bdTx(f){ const t = f.bdtx = f.bdtx || {}; t.own = t.own || []; t.del = t.del || []; return t; }
 
 function bdVarSet(v){ const F0 = BD.form; F0.text = v.body; F0.vark = v.k; if (v.title && !F0.headSet) F0.headline = v.title; }
-function bdHeads(){ const tx = BD.tx, a = []; (tx.past || []).forEach(t => { if (t.title) a.push(t.title); }); ((tx.land || {}).heads || []).slice(0, 1).forEach(h => { if (h.length <= 90) a.push(h); }); return [...new Set(a)].slice(0, 5); }
+function bdHeads(){ const tx = BD.tx, a = [], x = bdLand(tx.land); (tx.past || []).forEach(t => { if (t.title) a.push(t.title); }); ((x || {}).heads || []).filter(h => h.length <= 60).slice(0, 3).forEach(h => a.push(h)); return [...new Set(a)].slice(0, 6); }
+/* Опис посилання — з лендингу сам: короткий опис сторінки або підзаголовок, якщо людина не писала свій. */
+function bdDescAuto(){ const F0 = BD.form, x = bdLand(BD.tx.land); if (!F0 || F0.descSet || (F0.description || "").trim() || !x) return;
+  const d = [x.desc, ...x.heads.slice(1)].find(s => s && s.length <= 90 && s !== F0.headline); if (d) F0.description = d; }
 /* Тексты подставляются сами: общий — первый вариант; отдельному ролику — текст прошлого объявления с тем же роликом. */
 function bdAdTexts(){ const F0 = BD.form, past = BD.tx.past || []; if (!F0) return;
   F0.ads.forEach(a => { if (a.own || a.noauto) return; const fam = bdFam(a.name), t = fam ? past.find(x => (x.names || []).some(n => bdFam(n) === fam)) : null; a.text = t ? t.body : ""; a.auto = t ? ((t.names || []).find(n => bdFam(n) === fam) || "") : ""; }); }
 function bdTextAuto(){ const F0 = BD.form, f = F(); if (!F0 || !f) return; const vs = bdVariants(f);
   if (!F0.textSet && (!F0.text.trim() || (F0.vark && F0.vark !== "last")) && vs.length) bdVarSet(vs[0]);
-  bdAdTexts(); }
+  bdAdTexts(); bdDescAuto(); }
 const bdAdText = (a, F0) => (a.text || "").trim() || (F0.text || "").trim();
 
 /* ---------- креативы: ссылки на Google Диск или файлы с компьютера; «лента + сторис» собираются в одно объявление ---------- */
@@ -326,7 +337,7 @@ function bdTextEdit(val){ const F0 = BD.form, f = F(); F0.textSet = true; if (!f
   o.body = val; }
 document.addEventListener("input", e => { const t = e.target; if (!t.dataset || !t.dataset.bd || !BD.form) return; const k = t.dataset.bd;
   if (k.indexOf("ad:") === 0) { const [, id, fk] = k.split(":"), a = BD.form.ads.find(x => x.id === id); if (a && fk !== "on") a[fk] = t.value; return; }
-  if (t.type !== "checkbox" && t.tagName !== "SELECT") { BD.form[k] = t.value; if (k === "text") bdTextEdit(t.value); if (k === "headline") BD.form.headSet = true; } });
+  if (t.type !== "checkbox" && t.tagName !== "SELECT") { BD.form[k] = t.value; if (k === "text") bdTextEdit(t.value); if (k === "headline") BD.form.headSet = true; if (k === "description") BD.form.descSet = true; } });
 document.addEventListener("change", e => { const t = e.target; if (!t.dataset || !BD.form) return;
   if (t.dataset.bdm) { const files = [...(t.files || [])].filter(x => /^(image|video)\//.test(x.type || "") || mediaExt(x.name)); if (!files.length) return; const F0 = BD.form;
     Promise.all(files.map(async file => { const d = await bdDims(file); return {t:"file", name:file.name, kind:(file.type || "").indexOf("video") === 0 || mediaExt(file.name) === "video" ? "video" : "img", w:d.w, h:d.h, size:file.size, key:"f:" + file.name + ":" + file.size, file}; }))
