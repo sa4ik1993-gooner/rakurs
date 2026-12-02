@@ -136,7 +136,7 @@ async function bdDrive(){ const F0 = BD.form, p = P(), f = F(); if (!F0 || !p ||
 /* Хіро перевіряє формати: стрічка — 1:1 або 4:5, сторіс і Reels — 9:16. Пара «стрічка + сторіс» або один універсальний (1:1 / 4:5). */
 const bdRatio = s => s && s.w && s.h ? s.w / s.h : 0;
 const bdFmtN = r => !r ? "" : r > 1.6 ? "16:9" : r > 1.1 ? L("горизонтальний","горизонтальный") : r >= 0.95 ? "1:1" : r >= 0.75 ? "4:5" : r >= 0.62 ? "2:3" : "9:16";
-function bdCheck(a){ const m = bdFmtN(bdRatio(a.src)), st = a.story ? bdFmtN(bdRatio(a.story)) : "", feed = x => x === "1:1" || x === "4:5";
+function bdFmtCheck(a){ const m = bdFmtN(bdRatio(a.src)), st = a.story ? bdFmtN(bdRatio(a.story)) : "", feed = x => x === "1:1" || x === "4:5";
   if (!m || (a.story && !st)) return {ok:null, t:L("формат не визначено","формат не определён")};
   if (a.story) { const bad = [!feed(m) && L("стрічка ","лента ") + m + L(" — потрібно 1:1 або 4:5"," — нужно 1:1 или 4:5"), st !== "9:16" && L("сторіс ","сторис ") + st + L(" — потрібно 9:16"," — нужно 9:16")].filter(Boolean);
     return bad.length ? {ok:false, t:bad.join("; ")} : {ok:true, t:m + " + 9:16"}; }
@@ -205,7 +205,7 @@ function bdForm(f, p, c){ const F0 = BD.form, accs = bdAccs(c), pages = bdPages(
   const name = bdLatin(F0.name), when = new Date(bdKyivToUtc(F0.date, F0.time)), whenT = when.toLocaleString(lang === "uk" ? "uk-UA" : "ru-RU", {timeZone:"Europe/Kyiv", day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit"});
   /* 1. креативы */
   const fmt = a => (a.type === "img" ? L("картинка","картинка") : L("відео","видео")) + (a.story ? L(": стрічка + сторіс",": лента + сторис") : "");
-  const chk = a => { const c = bdCheck(a); return `<small class="sub bdfmt${c.ok === false ? " bad" : ""}">${c.ok === false ? "⚠️ " : c.ok ? "✓ " : ""}${esc(c.t)}</small>`; };
+  const chk = a => { const c = bdFmtCheck(a); return `<small class="sub bdfmt${c.ok === false ? " bad" : ""}">${c.ok === false ? "⚠️ " : c.ok ? "✓ " : ""}${esc(c.t)}</small>`; };
   const from = a => a.src.t === "drive" ? L("Диск","Диск") : a.src.t === "store" ? L("файли воронки","файлы воронки") : L("з комп’ютера","с компьютера");
   const ads = F0.ads.map(a => `<div class="bda${a.on ? "" : " off"}"><div class="row sp"><label class="row"><input type="checkbox" data-bd="ad:${a.id}:on"${a.on ? " checked" : ""}${dis}> <b class="nm">${esc(a.name || "—")}</b></label><span class="row">${done(a.id) ? pill("good", L("створено","создано")) : ""}${pill(a.story ? "good" : "mute", fmt(a))}<small class="sub">${from(a)}</small>${a.custom && !done(a.id) ? del("bdAdDel", a.id) : ""}</span></div>${chk(a)}
       ${!a.on ? "" : a.own ? `<div class="field w"><textarea rows="3" data-bd="ad:${a.id}:text" aria-label="${L("Текст цього оголошення","Текст этого объявления")}"${dis}>${esc(a.text)}</textarea><span class="sub"><button type="button" class="lnk" data-act="bdAdOwn" data-id="${a.id}" data-v="0"${dis}>${L("повернути спільний текст","вернуть общий текст")}</button></span></div>`
