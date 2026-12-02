@@ -826,7 +826,10 @@ function plPanel(p){ if (!CLOUD) return "";
   const yes = rows + scaleH;
   const feed = any ? `${tabs}${arcBar}${tab === "new" && nNew ? plSum(p, list, dis, nNew) : ""}${yes ? `<ul class="pllog">${yes}</ul>` : ""}${acct ? `<ul class="pllog">${acct}</ul>` : ""}${yes || acct ? "" : `<p class="sub">${none}</p>`}` : `<div class="empty empty--sm">${hava("watch", 48)}<div><b>${L("Тут буде все, що я зробив з рекламою.","Здесь будет все, что я сделал с рекламой.")}</b> <span class="sub">${on ? L("Перевіряю акаунт щогодини, перший звіт надішлю о ","Проверяю аккаунт каждый час, первый отчет пришлю в ") + String(s.report_hour).padStart(2, "0") + ":00." : L("Увімкни автопілот: «Налаштувати автопілот» вгорі.","Включи автопилот: «Настроить автопилот» вверху.")}</span></div></div>`;
   const gear = `<button type="button" class="btn btn--sm" data-act="plSetOpen" data-p="${p.id}" aria-haspopup="dialog">${ico("settings")} ${L("Налаштувати автопілот","Настроить автопилот")}</button>`;
-  return `<div class="panel plt">${head(L("Що пропоную і що зробив","Что предлагаю и что сделал"))}<span class="row"><span class="scrl-cnt sub"></span>${st}${gear}</span></div>
+  /* C29: на «Сьогодні» блок — на кожен проєкт; без назви проєкту другий виглядав як «автопілот вимкнено» (Дмитрій, 02.12.2026). */
+  const many = typeof pfProjs === "function" && !P() && pfProjs().filter(q => q.meta && q.meta.conn).length > 1, pname = many ? ` · <span class="plt-p">${esc(p.name)}</span>` : "";
+  if (many && !s && !dirty && !any) return `<div class="panel plt plt--off"><div class="row sp"><span><b>${esc(p.name)}</b> <span class="sub">— ${L("автопілот ще не налаштований: Meta підключено, пропозицій немає.","автопилот еще не настроен: Meta подключена, предложений нет.")}</span></span>${gear}</div></div>`;
+  return `<div class="panel plt">${head(L("Що пропоную і що зробив","Что предлагаю и что сделал") + pname)}<span class="row"><span class="scrl-cnt sub"></span>${st}${gear}</span></div>
     ${feed}
     ${PL.msg[p.id] ? `<p class="sub" role="status">${PL.msg[p.id]}</p>` : ""}</div>`; }
 /* Налаштування автопілота — боковая панель по кнопке в шапке ленты (Дмитрий, 25.11: «люди туда не долистывают»).
