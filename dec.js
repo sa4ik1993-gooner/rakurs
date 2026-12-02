@@ -22,7 +22,8 @@ const DEC_TPL = () => ({
 });
 /* итог по таблице. r.on === false — путь не считается (галочка); f.dec.fee — комиссии, % от выручки (эквайринг, рассрочка) */
 const decOn = r => r && r.on !== false;
-const decFee = f => f && f.dec && f.dec.feeOn !== false ? Math.min(90, decPct(f.dec.fee)) : 0;
+/* Комиссий в декомпозиции нет (Дмитрий, 02.12.2026): они уже внутри доли выручки на рекламу и у каждого источника свои. Старое f.dec.fee не учитывается. */
+const decFee = () => 0;
 function decCalc(f, p){ const rows = decOf(f), share = (+p.tg.share || 0) / 100;
   const per = rows.map(r => decOn(r) ? decConv(r) * decPct(r.c) : 0), gross = per.reduce((a, b) => a + b, 0), fee = decFee(f), rpl = gross * (1 - fee / 100);
   const r0 = rows[0] || {s:[]};
@@ -52,8 +53,7 @@ const decMoney = v => (v >= 100 ? num(Math.round(v)) : dec(v)) + " $";
 function decView(f, p){ if (decRows(f)) decLtv(f); const x = decCalc(f, p), d = f.dec || {};
   const cell = (key, val, ph, lab, unit) => `<label class="dsg__c"><span>${lab}</span><span class="dsg__v"><input class="dsin" data-dec="${key}" value="${esc(String(val == null ? "" : val))}" inputmode="decimal" placeholder="${ph}" aria-label="${esc(lab)}">${unit ? `<i>${unit}</i>` : ""}</span></label>`;
   const strip = `<div class="dsg">${cell("g:pay", f.tg.pay, "0", L("План оплат на місяць","План оплат в месяц"), "")}
-    ${cell("g:share", p.tg.share, "25", L("Частка виручки на рекламу","Доля выручки на рекламу") + " " + hint(L("Спільна для всіх воронок проєкту. Ціль ліда = виручка з 1 ліда × ця частка.","Общая для всех воронок проекта. Цель лида = выручка с 1 лида × эта доля.")), "%")}
-    ${cell("fee:v", d.feeOn === false ? "" : d.fee, "0", L("Комісії","Комиссии") + " " + hint(L("Еквайринг, розстрочка, повернення — відсоток від усієї виручки.","Эквайринг, рассрочка, возвраты — процент от всей выручки.")), "%")}</div>`;
+    ${cell("g:share", p.tg.share, "25", L("Частка виручки на рекламу","Доля выручки на рекламу") + " " + hint(L("Спільна для всіх воронок проєкту. Ціль ліда = виручка з 1 ліда × ця частка.","Общая для всех воронок проекта. Цель лида = выручка с 1 лида × эта доля.")), "%")}</div>`;
   const stepH = (r, i) => { const pp = decPeople(r); return r.s.map((s, j) => `<tr class="dsh__st${decOn(r) ? "" : " is-off"}"><td class="dsh__nm"><i>→</i><input class="dsin dsin--t" data-dec="${i}:s:${j}:0" value="${esc(s[0])}" placeholder="${L("що сталося","что произошло")}" aria-label="${L("Крок","Шаг")}">${r.s.length > 1 ? `<button type="button" class="dsx" data-act="decDelStep" data-i="${i}" data-j="${j}" aria-label="${L("Прибрати крок","Убрать шаг")}">${ico("close")}</button>` : ""}</td>
       <td class="n"><input class="dsin" data-dec="${i}:s:${j}:1" value="${esc(String(s[1] == null ? "" : s[1]))}" inputmode="decimal" placeholder="—" aria-label="${L("Конверсія, %","Конверсия, %")}"></td>
       <td class="n num" id="dec-p${i}-${j}">${decN(pp[j])}</td><td></td><td></td></tr>`).join(""); };
