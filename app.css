@@ -1445,6 +1445,11 @@ td:first-child{font:600 var(--t-body)/1.3 var(--font-ui)}
 .plc__h b{font:700 16px/1.3 var(--font-ui)}
 .plc__h time{font-size:var(--t-small);color:var(--muted);white-space:nowrap}
 .plc__h .plc__at{margin-left:auto}
+/* × на карточке Хиро — убрать в архив (Дмитрий, 02.12.2026); серый, не опасный (UX.md: крестик = закрыть) */
+.plc__x{flex:none;align-self:center;width:32px;height:32px;margin:-6px -6px -6px 0;border:0;border-radius:50%;background:transparent;color:var(--muted);font:400 20px/1 var(--font-ui);cursor:pointer}
+.plc__x:hover,.plc__x:focus-visible{background:var(--line, rgba(0,0,0,.06));color:var(--ink)}
+.plc{position:relative}
+@media (max-width:600px){.plc__x{position:absolute;top:6px;right:6px;margin:0}.plc:has(.plc__x) .plc__h{padding-right:30px}}
 .plc__t{margin:0;color:var(--muted);font-size:var(--t-data);line-height:1.45;max-width:680px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 /* путь объекта: кампания › группа › объявление */
 .plpath{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s-1) var(--s-2)}
