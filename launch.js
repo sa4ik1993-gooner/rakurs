@@ -315,8 +315,8 @@ async function bdRunAll(){ const f = F(), p = P(), F0 = BD.form, c = bdConn(p); 
     for (const a of on) { const x = R.ads[a.id]; if (x.ad_id) continue; await bdUp(a, "", x); if (a.story) await bdUp(a, "s", x);
       const r = await bdStep({action:"b_ad", adset_id:R.adset_id, name:a.name, text:bdAdText(a, F0), headline:F0.headline, description:F0.description, cta:F0.cta, link:bdUrl(F0.link), url_tags:utmClean(F0.utm),
         image_hash:x.hash, video_id:x.picture ? x.video_id : undefined, picture:x.picture, story_video_id:a.story && x.s_picture ? x.s_video_id : undefined, story_image_hash:a.story && a.type === "img" ? x.s_hash : undefined, story_picture:x.s_picture, creative_id:x.creative_id}, L("Створюємо оголошення ","Создаем объявление ") + a.name);
-      x.creative_id = r.creative_id; x.ad_id = r.id; if (a.story && !r.pac) R.nopac = (R.nopac || 0) + 1; }
-    const note = R.nopac ? L("без версії для сторіс: ","без версии для сторис: ") + R.nopac : "";
+      x.creative_id = r.creative_id; x.ad_id = r.id; if (a.story && !r.pac) { R.nopac = (R.nopac || 0) + 1; if (r.pac_error) { R.pacErr = r.pac_error; console.warn("b_ad pair", a.name, r.pac_error); } } }
+    const note = R.nopac ? L("без версії для сторіс: ","без версии для сторис: ") + R.nopac + (R.pacErr ? L(" · Meta: "," · Meta: ") + R.pacErr.slice(0, 160) : "") : "";
     f.builds = f.builds || []; f.builds.unshift({at:new Date().toISOString(), goal:F0.goal || "", chg:F0.chg || [], name:R.name || name, account:F0.account, account_name:(bdAccs(c).find(a => a.id === F0.account) || {}).name || "", campaign_id:R.campaign_id, adset_id:R.adset_id, start, note, ads:on.map(a => ({name:a.name, id:R.ads[a.id].ad_id}))});
     p.campMap = p.campMap || {}; p.campMap[R.campaign_id] = f.id; /* статистика этой кампании попадёт в воронку, даже если название её не содержит */
     /* следующий запуск начнётся с этих же настроек: аккаунт, цель, аудитория, бюджет, текст */
