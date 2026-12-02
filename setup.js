@@ -112,8 +112,8 @@ function modalOnboard(){
     () => { const c = obCalc(d), n = Object.values(o.conn).filter(Boolean).length;
       return `<dl class="kv"><dt>${L("Проєкт","Проект")}</dt><dd><b>${esc(d.name)}</b>${[d.niche, d.geo].filter(Boolean).map(x => " · " + esc(x)).join("")}</dd><dt>${L("Що продаємо","Что продаем")}</dt><dd>${esc(d.product) || "—"}</dd>
         <dt>${L("Підключення","Подключения")}</dt><dd>${n} ${L("із","из")} ${OBCONN().length} ${L("підключено або в роботі","подключено или в работе")}</dd>
-        <dt>${L("Цілі місяця","Цели месяца")}</dt><dd class="mono">${money(d.budget)} → ${num(c.leads)} ${L("лідів","лидов")} → ${num(c.pay)} ${L("оплат","оплат")} → ${money(c.rev)}</dd>
-        <dt>${L("Гранична ціна ліда","Потолок цены лида")}</dt><dd class="mono">${dec(c.cap)} $</dd>
+        ${d.later ? `<dt>${L("Цифри","Цифры")}</dt><dd>${L("налаштуєте пізніше — у декомпозиції воронки","настроите позже — в декомпозиции воронки")}</dd>` : `<dt>${L("Цілі місяця","Цели месяца")}</dt><dd class="mono">${money(d.budget)} → ${num(c.leads)} ${L("лідів","лидов")} → ${num(c.pay)} ${L("оплат","оплат")} → ${money(c.rev)}</dd>
+        <dt>${L("Гранична ціна ліда","Потолок цены лида")}</dt><dd class="mono">${dec(c.cap)} $</dd>`}
         <dt>${L("Аудиторія","Аудитория")}</dt><dd>${own()&&o.segsOwn.length?o.segsOwn.map(x=>esc(x.name)).join(" · "):o.seg?SEGEN().map(x=>x[0]).join(" · "):L("сегменти не виділено — можна додати пізніше","сегменты не выделены — можно добавить позже")}</dd></dl>
       <div class="panel vf"><span class="tag">${L("Що буде далі","Что будет дальше")}</span><ol class="nx"><li>${L("Інтегратор перевірить доступи й події пікселя.","Интегратор проверит доступы и события пикселя.")}</li><li>${L("Ти створюєш першу воронку: офер, ціна, сайт, шлях продажу, канали трафіку.","Ты создаешь первую воронку: оффер, цена, сайт, путь продажи, каналы трафика.")}</li><li>${L("Хіро збирає кампанії вимкненими. Вмикаєш ти.","Хиро собирает кампании выключенными. Включаешь ты.")}</li></ol></div>`; }][s]();
   const lastQ = s === 3 && lite() && o.q < 4;
@@ -122,7 +122,7 @@ function modalOnboard(){
     <ol class="obst">${st.map((t,i)=>`<li class="${i<s?"ok":i===s?"on":""}"><i>${i+1}</i><span>${t}</span></li>`).join("")}</ol>
     ${body}
     <div class="row sp"><div class="row">${s>0||(s===3&&o.q>0)?`<button class="btn" data-act="obNav" data-v="-1">${L("Назад","Назад")}</button>`:""}${o.resumed?`<button class="lnk" data-act="obReset">${L("Очистити чернетку","Очистить черновик")}</button>`:""}</div>
-      <div class="row">${s===1||s===4?`<button class="btn" data-act="obNav" data-v="9">${L("Пропустити","Пропустить")}</button>`:""}${s<st.length-1?`<button class="btn btn--solid" data-act="obNav" data-v="1">${lastQ?L("Далі","Дальше"):L("Далі","Дальше")}</button>`:`<button class="btn btn--solid" data-act="createProject">${L("Створити проєкт","Создать проект")}</button>`}</div></div></div>`;
+      <div class="row">${s===1||s===4?`<button class="btn" data-act="obNav" data-v="9">${L("Пропустити","Пропустить")}</button>`:s===3?`<button class="btn" data-act="obNav" data-v="9">${L("Налаштувати пізніше","Настроить позже")}</button>`:""}${s<st.length-1?`<button class="btn btn--solid" data-act="obNav" data-v="1">${lastQ?L("Далі","Дальше"):L("Далі","Дальше")}</button>`:`<button class="btn btn--solid" data-act="createProject">${L("Створити проєкт","Создать проект")}</button>`}</div></div></div>`;
 }
 function modalAud(){ return `<div class="ob"><div class="row sp"><div><span class="tag">${L("Школа 3D","Школа 3D")}</span><h1>${L("Доповнити аудиторію","Дополнить аудиторию")}</h1></div><button class="x" data-act="closeOverlay" aria-label="${L("Закрити","Закрыть")}">${ico("close")}</button></div>${audBlock(S.audm, "am")}<div class="row"><button class="btn btn--solid" data-act="closeOverlay">${L("Готово","Готово")}</button></div></div>`; }
 
@@ -233,7 +233,8 @@ Object.assign(ACT, {
   tier(d){ S.tier = d.v; try { localStorage.setItem("heyrow_tier", S.tier); } catch (e) {} if (lite() && ["hyp","rules","journal"].includes(route())) location.hash = "today"; toast(lite()?L("Lite: коротко і простими словами","Lite: коротко и простыми словами"):L("Pro: усі цифри, цілі й когорти","Pro: все цифры, цели и когорты")); },
   modal(d){ S.modal = d.id; S.asst.open = false; if (d.id === "project") S.ob = obFresh(); },
   obNav(d){ const o = S.ob, v = +d.v;
-    if (v === 9) { o.step++; o.q = 0; return; }
+    if (v === 9) { if (o.step === 3) o.d.later = true; o.step++; o.q = 0; return; } /* «Налаштувати пізніше» на «Цифрах» (Дмитрий, 02.12) */
+    if (o.step === 3 && v > 0) o.d.later = false;
     if (o.step === 3 && lite()) { const q = o.q + v; if (q >= 0 && q <= 4) { o.q = q; return; } }
     o.step = Math.max(0, Math.min(5, o.step + v)); if (o.step === 3) o.q = v > 0 ? 0 : 4; },
   obSet(d){ S.ob.d[d.k] = isNaN(+d.v) ? d.v : +d.v; },
