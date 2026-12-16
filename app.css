@@ -2101,3 +2101,12 @@ body:has(.mpop) .modal{z-index:62}
 .tdp__ctl{margin:0}
 .plhp__re small,.plnone small{color:var(--muted)}
 @media (max-width:760px){.tdp{padding:0 var(--s-2) var(--s-2)}.tdp__h{margin:0 calc(-1 * var(--s-2));padding:var(--s-2) var(--s-3)}.tdp__h h2{font-size:17px;flex-basis:100%}.tdp__kpi{font-size:var(--t-small);gap:4px var(--s-3)}.plnone{flex-direction:column;align-items:flex-start;gap:var(--s-2)}}
+/* C45c: проект на «Сьогодні» = заставка Хиро (Hey!, проект, цифры дня, вывод), ниже блоки проекта */
+.tdp{border:0;background:none;padding:0;margin-bottom:var(--s-6,40px)}
+.tdp:not(.is-open){margin-bottom:var(--s-4)}
+.tdp .hp{margin-bottom:var(--s-3)}
+.hp__p{display:inline-block;margin:0 0 0 var(--s-2);padding:3px 10px;border-radius:999px;border:1px solid var(--glass-line);font:700 var(--t-small)/1.3 var(--font-ui);color:var(--on-dark);vertical-align:middle}
+.hp__fold{position:absolute;top:var(--s-3);right:var(--s-3);z-index:3;width:36px;height:36px;border-radius:50%;border:1px solid var(--glass-line);background:rgba(255,255,255,.08);color:var(--on-dark);display:grid;place-items:center;cursor:pointer}
+.hp__fold:hover{background:rgba(255,255,255,.16)}.hp__fold svg{transition:transform .15s}
+.tdp.is-open .hp__fold svg{transform:rotate(180deg)}
+.tdp__b{padding:0;gap:var(--s-3)}

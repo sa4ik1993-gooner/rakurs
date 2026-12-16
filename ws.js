@@ -154,11 +154,12 @@ function vToday(){ const on = W.projs.some(p => typeof prOn === "function" && pr
   const sec = p => { W.pf = p.id; W.tf = m[p.id] = m[p.id] || {f:"", c:""};
     const live = typeof prOn === "function" && prOn(p), x = live ? prOf(p) : null, rows = x && x.cur ? x.cur.filter(r => typeof tfRow !== "function" || tfRow(p, r)) : [];
     const sp = rows.reduce((a, r) => a + (+r.spend || 0), 0), ld = rows.reduce((a, r) => a + (+r.leads || 0), 0), fs = p.funnels.filter(f => !W.tf.f || f.id === W.tf.f), T = fs.length === 1 && typeof fT === "function" ? fT(fs[0], p).cap : 0;
-    const kpi = !live ? `<span class="sub">${L("кабінет не підключено","кабинет не подключен")}</span>` : !x.cur ? `<span class="sub">${L("рахую…","считаю…")}</span>`
-      : `<span class="tdp__k"><b>${typeof money === "function" ? money(sp) : sp.toFixed(2) + " $"}</b> ${L("витрати","расход")}</span><span class="tdp__k"><b>${ld}</b> ${L("лідів","лидов")}</span>${ld ? `<span class="tdp__k${T && sp / ld > T * 1.15 ? " is-bad" : T && sp / ld <= T ? " is-good" : ""}"><b>${(sp / ld).toFixed(2)} $</b> ${L("лід","лид")}${T ? L(" · ціль "," · цель ") + T.toFixed(2) + " $" : ""}</span>` : ""}`;
-    const body = `<div class="ctl tdp__ctl">${typeof tfBar === "function" ? tfBar(p.id) : ""}</div>${live ? prOverview(p) : `<div class="panel">${empty(L("Тут будуть рішення по проєкту.","Здесь будут решения по проекту."), L("Підключи рекламний кабінет, і я почну.","Подключи рекламный кабинет, и я начну."), `<button class="btn btn--main" data-act="mapConn" data-id="${p.id}">${L("Підключити кабінет","Подключить кабинет")}</button>`)}</div>`}${typeof plPanel === "function" && p.meta && p.meta.conn ? plPanel(p) : ""}${typeof tsToday === "function" ? tsToday() : ""}${typeof goalsBoard === "function" ? goalsBoard(p) : ""}`;
+    const keys = live && x.cur ? [[L("Витрати","Расход"), money(sp)], [L("Ліди","Лиды"), String(ld)], [L("Ціна ліда","Цена лида") + (T ? L(" · ціль "," · цель ") + money(T) : ""), ld ? money(sp / ld) : "—", !!(T && ld && sp / ld > T * 1.15)]] : [];
+    const body = `<div class="ctl tdp__ctl">${typeof tfBar === "function" ? tfBar(p.id) : ""}</div>${live ? prOverview(p) : ""}${typeof plPanel === "function" && p.meta && p.meta.conn ? plPanel(p) : ""}${typeof tsToday === "function" ? tsToday() : ""}${typeof goalsBoard === "function" ? goalsBoard(p) : ""}`;
     const k = "today:" + p.id, open = !many || foldSt()[k] !== false;
-    return many ? `<details class="tdp" data-fold="${k}"${open ? " open" : ""}><summary class="tdp__h"><h2>${esc(p.name)}</h2><span class="tdp__kpi">${kpi}</span><span class="fchev">${ico("chevron")}</span></summary><div class="tdp__b">${body}</div></details>` : body; };
+    const fold = many ? `<button type="button" class="hp__fold" data-act="tdFold" data-v="${k}" aria-expanded="${open}" aria-label="${open ? L("Згорнути проєкт","Свернуть проект") : L("Розгорнути проєкт","Развернуть проект")}" title="${open ? L("Згорнути","Свернуть") : L("Розгорнути","Развернуть")}">${ico("chevron")}</button>` : "";
+    const hero = typeof hiroPanel === "function" ? hiroPanel("today", {tag:p.name, keys, fold}) : "";
+    return `<section class="tdp${open ? " is-open" : ""}">${hero}${open ? `<div class="tdp__b">${body}</div>` : ""}</section>`; };
   let html = ""; try { html = W.projs.map(sec).join(""); } finally { W.pf = keep.pf; W.tf = keep.tf; }
   return `<div class="map today"><div class="ctl">${typeof prHeadR === "function" ? prHeadR() : ""}</div>${on || !many ? html : html}</div>`; }
 /* пороги «Висновки на карті» (co.set.up / co.set.ctr) — поля без рамки: в боковой панели автопилота и, без сервера, в «Налаштуваннях» (пакет B, шаг 5) */
@@ -525,7 +526,7 @@ function ownShell(){
 function ownView(){ const p = P(), f = F(); if (CLOUD && (!CL.ready || CL.entering || CL.opening)) return skelCab();
   if (!W.user) return vAuth(); if (!W.co) return vWelcome();
   /* панель Хиро — первым блоком на основных экранах (DESIGN.md v2 п. 6) */
-  const hp = typeof hiroPanel !== "function" || (!p && W.ctab === "tasks") ? "" : !p ? hiroPanel(["today", "map", "ads", "projects"].includes(W.ctab) ? W.ctab : "c:" + W.ctab) : hiroPanel(f ? "f:" + ftNorm(W.ftab) : "p:" + W.tab);
+  const hp = typeof hiroPanel !== "function" || (!p && (W.ctab === "tasks" || W.ctab === "today")) ? "" : !p ? hiroPanel(["today", "map", "ads", "projects"].includes(W.ctab) ? W.ctab : "c:" + W.ctab) : hiroPanel(f ? "f:" + ftNorm(W.ftab) : "p:" + W.tab);
   return hp + (!p ? vCompany() : f ? vFunnel(f, p) : vProject(p)); }
 let ownKey = "";
 const _rs = renderShell, _rv = renderView, _ra = renderAsst, _mf = modalFunnel;
@@ -584,6 +585,7 @@ Object.assign(ACT, {
   wsDelMember(d){ cloudDelMember(d.id); return false; },
   wsSwitchCo(d){ cloudSwitch(d.id); return false; },
   coMenu(){ CS.open = !CS.open; },
+  tdFold(d){ const st = foldSt(); st[d.v] = st[d.v] === false; try { localStorage.setItem(FOLD_KEY, JSON.stringify(st)); } catch (e) { /* */ } },
   coGo(d){ CS.open = false; if (W.co && d.id === W.co.id) return ACT.wsBackP(); if (typeof W.tf === "object") W.tf = {f:"", c:""}; W.pf = ""; cloudSwitch(d.id); return false; },
   cloudRetry(){ CL.tries = 0; cloudQueue(); return false; },
   /* готовый текст приглашения: кто, куда, с какой ролью и как войти */

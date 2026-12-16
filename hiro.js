@@ -146,11 +146,12 @@ function hiroSay(scr){
   return out; }
 
 /* панель Хиро: тёмный градиент, светящаяся линия, Hey-плашка, заголовок, фраза, кнопки, цифры, Хиро в полный рост */
-function hiroPanel(scr){ if (!W.user || !W.co) return "";
-  const h = hiroSay(scr);
+/* o (C45c): заставка проекта на «Сьогодні» — o.tag (название проекта), o.keys (цифры дня), o.fold (кнопка свернуть) */
+function hiroPanel(scr, o){ if (!W.user || !W.co) return ""; o = o || {};
+  const h = hiroSay(scr); if (o.keys && o.keys.length && !h.load) h.keys = o.keys;
   const keys = h.load && scr !== "today" ? `<dl class="hp__k">${[0, 1, 2].map(() => '<div><dt><span class="skr skr--d"></span></dt><dd><span class="skr skr--d"></span></dd></div>').join("")}</dl>`
     : h.keys.length ? `<dl class="hp__k">${h.keys.map(k => `<div><dt>${k[0]}</dt><dd${k[2] ? ' class="hot"' : ""}>${k[1]}</dd></div>`).join("")}</dl>` : "";
-  return `<section class="hp" aria-label="${L("Хіро: головне зараз","Хиро: главное сейчас")}"><div class="hp__t"><span class="heytag">Hey!</span><h2>${esc(h.title)}</h2>${h.text ? `<p>${esc(h.text)}</p>` : ""}${h.main || h.sec ? `<div class="row">${h.main || ""}${h.sec || ""}</div>` : ""}</div>${keys}<img class="hp__h" src="ui/hiro3d/${h.pose}.webp" alt="" width="210" height="250"></section>`; }
+  return `<section class="hp" aria-label="${L("Хіро: головне зараз","Хиро: главное сейчас")}">${o.fold || ""}<div class="hp__t"><span class="heytag">Hey!</span>${o.tag ? `<span class="hp__p">${esc(o.tag)}</span>` : ""}<h2>${esc(h.title)}</h2>${h.text ? `<p>${esc(h.text)}</p>` : ""}${h.main || h.sec ? `<div class="row">${h.main || ""}${h.sec || ""}</div>` : ""}</div>${keys}<img class="hp__h" src="ui/hiro3d/${h.pose}.webp" alt="" width="210" height="250"></section>`; }
 
 /* карточка Хиро внизу меню */
 function hiroRail(){ if (!W.user || !W.co) return "";
