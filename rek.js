@@ -29,19 +29,21 @@ function tfLog(p, x){ const t = tfS(); if (!t.f && !t.c) return true; if (t.c &&
   const r = cid && rows.find(o => String(o.id) === cid); if (r) return fxFunnel(p, r) === t.f;
   const byN = typeof fxByName === "function" ? fxByName(p, y.cname || y.campaign || y.name || "") : ""; if (byN) return byN === t.f;
   return p.funnels.length === 1 ? p.funnels[0].id === t.f : true; }
-function tfBar(){ const ps = pfProjs(), t = tfS(), fs = ps.flatMap(p => p.funnels.map(f => ({p, f}))); if (!fs.length) return "";
+/* C45: на «Сьогодні» фильтр — внутри блока проекта (pid): свои воронка и канал у каждого проекта, без выбора проекта */
+function tfBar(pid){ const ps = pfProjs(), t = tfS(), fs = ps.flatMap(p => p.funnels.map(f => ({p, f}))); if (!fs.length) return ""; const sx = pid ? "@" + pid : "";
   const chs = [...new Set(fs.filter(x => tfF(x.f)).flatMap(x => x.f.ch || []))];
   if (t.c && !chs.includes(t.c)) t.c = "";
   /* свой выпадающий список вместо системного (Дмитрий, 25.11: «тут дизайн надо поменять») — как кнопка периода */
-  const sel = (k, opts, cur, lbl) => ddSel(k, opts, cur, lbl, "tfPick", k);
+  const sel = (k, opts, cur, lbl) => ddSel(k + sx, opts, cur, lbl, "tfPick", k + sx);
   return `<div class="tfb" role="group" aria-label="${L("Фільтр","Фильтр")}">
-    ${W.projs.length ? sel("p", [["", L("Усі проєкти","Все проекты")]].concat(W.projs.map(p => [p.id, p.name])), W.pf || "", L("Проєкт","Проект")) : ""}
+    ${W.projs.length && !pid ? sel("p", [["", L("Усі проєкти","Все проекты")]].concat(W.projs.map(p => [p.id, p.name])), W.pf || "", L("Проєкт","Проект")) : ""}
     ${sel("f", [["", L("Усі воронки","Все воронки")]].concat(fs.map(x => [x.f.id, (ps.length > 1 ? x.p.name + " · " : "") + x.f.name])), t.f, L("Воронка","Воронка"))}
     ${chs.length ? sel("c", [["", L("Усі канали","Все каналы")]].concat(chs.map(c => [c, chOf(c)[1]])), t.c, L("Канал","Канал")) : ""}
-    ${tfOn() || W.pf ? `<button type="button" class="btn btn--sm btn--text" data-act="tfReset">${ico("close")} ${L("Скинути","Сбросить")}</button>` : ""}
+    ${tfOn() || (W.pf && !pid) ? `<button type="button" class="btn btn--sm btn--text" data-act="tfReset"${pid ? ` data-v="${pid}"` : ""}>${ico("close")} ${L("Скинути","Сбросить")}</button>` : ""}
     ${hint(L("Фільтр діє на весь екран: цифри, рішення, стрічку Хіро й задачі. Обери дорогу воронку — побачиш лише її проблеми.","Фильтр действует на весь экран: цифры, решения, ленту Хиро и задачи. Выбери дорогую воронку — увидишь только ее проблемы."))}</div>`; }
 const TFD = {open:""};
-function tfSet(k, v){ const t = tfS();
+function tfSet(k, v){ if (String(k).includes("@")) { const [kk, pid] = String(k).split("@"), m = W.tfp = W.tfp || {}, t = m[pid] = m[pid] || {f:"", c:""}; if (kk === "f") { t.f = v; t.c = ""; } else if (kk === "c") t.c = v; return; }
+  const t = tfS();
   if (k === "p") { W.pf = v; t.f = ""; t.c = ""; } else if (k === "f") { t.f = v; if (v) { const p = W.projs.find(p => p.funnels.some(f => f.id === v)); if (p && W.projs.length > 1) W.pf = p.id; } } else t[k] = v; }
 document.addEventListener("click", e => { if (TFD.open && !e.target.closest(".dsel")) { TFD.open = ""; render(); } }, true);
 document.addEventListener("keydown", e => { if (e.key === "Escape" && TFD.open) { TFD.open = ""; render(); } });
@@ -49,7 +51,7 @@ document.addEventListener("keydown", e => { if (e.key === "Escape" && TFD.open) 
 const tfTask = t => { const s = t.scope || {}, f = tfS(); return (!f.f || !s.f || s.f === f.f) && (!f.c || !s.c || s.c === f.c); };
 /* Хиро разбирает только Meta: фильтр по другому каналу его карточки прячет; воронка — только выбранная */
 const tfAcct = A => W.ctab !== "today" || ((!tfS().c || tfS().c === "meta") && tfF(A.f));
-Object.assign(ACT, { tfdOpen(d){ TFD.open = TFD.open === d.v ? "" : d.v; }, tfPick(d){ TFD.open = ""; tfSet(d.k, d.v); save(); }, tfReset(){ W.tf = {f:"", c:""}; W.pf = ""; save(); }, tfGo(d){ W.tf = {f:d.f || "", c:d.c || ""}; if (d.p && W.projs.length > 1) W.pf = d.p; W.ctab = "today"; save(); } });
+Object.assign(ACT, { tfdOpen(d){ TFD.open = TFD.open === d.v ? "" : d.v; }, tfPick(d){ TFD.open = ""; tfSet(d.k, d.v); save(); }, tfReset(d){ if (d && d.v) { (W.tfp = W.tfp || {})[d.v] = {f:"", c:""}; save(); return; } W.tf = {f:"", c:""}; W.pf = ""; save(); }, tfGo(d){ W.tf = {f:d.f || "", c:d.c || ""}; if (d.p && W.projs.length > 1) W.pf = d.p; W.ctab = "today"; save(); } });
 
 /* ---------- шапка: период, свежесть данных, обновить — одной строкой справа ---------- */
 function prHeadR(){ if (!W.projs.some(prOn)) return ""; const r = prRange(), busy = W.projs.some(p => prOn(p) && fxOf(p).syncing), one = pfProjs().find(prOn) || W.projs.find(prOn);

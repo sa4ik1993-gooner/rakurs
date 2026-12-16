@@ -2078,3 +2078,14 @@ body:has(.mpop) .modal{z-index:62}
 .tmdot--ready{background:var(--plus-soft)}
 .tmon__leg{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin-top:var(--s-2)}.tmon__leg i{display:inline-block;width:18px;height:10px;margin:0 4px 0 0;padding:0;vertical-align:middle;cursor:default}
 @media (max-width:760px){.tmd{min-height:72px}.tmw{min-height:72px}.tmb{font-size:11px;padding:2px 4px}.tmdot{display:none}}
+/* C45 «Сьогодні» по проектам: заголовок с цифрами, свернуть/развернуть, свои фильтры */
+.tdp{margin-bottom:var(--s-4)}
+.tdp__h{display:flex;align-items:center;gap:var(--s-3);flex-wrap:wrap;list-style:none;cursor:pointer;padding:var(--s-3) var(--s-4);background:var(--surface);border:1px solid var(--line);border-radius:var(--r-panel)}
+.tdp__h::-webkit-details-marker{display:none}
+.tdp__h h2{margin:0;font:700 var(--t-head)/1.2 var(--font-display, var(--font-ui))}
+.tdp__kpi{display:flex;gap:var(--s-3);flex-wrap:wrap;flex:1;min-width:0;color:var(--muted);font:500 var(--t-small)/1.3 var(--font-ui)}
+.tdp__k b{color:var(--ink);font-weight:700}.tdp__k.is-bad b{color:var(--minus)}.tdp__k.is-good b{color:var(--plus)}
+.tdp .fchev{margin-left:auto;transition:transform .15s}.tdp[open] .fchev{transform:rotate(180deg)}
+.tdp[open] .tdp__h{border-bottom-left-radius:0;border-bottom-right-radius:0}
+.tdp__b{padding-top:var(--s-3)}
+.tdp__ctl{margin-bottom:var(--s-3)}
