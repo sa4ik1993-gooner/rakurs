@@ -422,18 +422,45 @@ function tsOffers(ps){ if (!CLOUD || typeof sb === "undefined" || !sb) return ""
       ${c.kind === "cr" ? `<div class="sub tsow">${c.vers.length > 1 ? L("Версії: ","Версии: ") + c.vers.slice(0, 4).map(esc).join(", ") + "<br>" : ""}${L("Крутився в: ","Крутился в: ")}${c.camps.slice(0, 4).map(m => `<button type="button" class="lnk" data-act="prGo" data-k="${esc("co/" + p.id + "/" + c.f + "/" + m.ch + "/" + prAK(m.acc) + "/" + m.id)}">${esc(m.name)}</button> — ${tsM(m.spend)}, ${pLd(m.leads)}${m.acc ? " · " + esc(prAccName(p, m.acc, m.ch)) : ""} ${m.live ? pill("good", L("іде","идет")) : pill("mute", L("зупинена","остановлена"))}`).join("; ")}${c.camps.length > 4 ? L(" і ще "," и еще ") + (c.camps.length - 4) : ""}</div>` : ""}
       <div class="row"><button type="button" class="btn btn--sm btn--solid" data-act="ofIdle" data-p="${p.id}" data-id="${esc(c.id)}">${L("Так","Да")}</button><button type="button" class="btn btn--sm" data-act="ofNo" data-id="${esc(c.id)}">${L("Ні","Нет")}</button></div></div>`).join("")}</div>` : "";
   return ib; }
-function tsToday(){ const ps = (typeof pfProjs === "function" ? pfProjs() : W.projs).filter(p => p.funnels.length); TS.cnt = {}; if (!ps.length) return "";
-  const tf = t => typeof tfTask !== "function" || tfTask(t), today = prToday(), act = ps.flatMap(p => (p.tasks || []).filter(t => t.status === "run" && tf(t))); TS.cnt.run = act.length; TS.cnt.due = act.filter(t => { const n = t.steps.find(x => !x.done); return n && n.d <= today; }).length;
-  const opts = []; ps.forEach(p => { p.funnels.forEach(f => { opts.push(["co/" + p.id + "/" + f.id, (ps.length > 1 ? p.name + " · " : "") + f.name]);
+/* «Для чого» — выбор воронки / аккаунта для новой задачи */
+function tsPick(ps){ const opts = []; ps.forEach(p => { p.funnels.forEach(f => { opts.push(["co/" + p.id + "/" + f.id, (ps.length > 1 ? p.name + " · " : "") + f.name]);
     (f.ch || []).forEach(c => prAccs(p, c).forEach(a => opts.push(["co/" + p.id + "/" + f.id + "/" + c + "/" + prAK(String(a.id)), (ps.length > 1 ? p.name + " · " : "") + f.name + " · " + (a.name || a.id)]))); }); });
   if (typeof tfS === "function" && tfS().f) { const keep = opts.filter(o => o[0].split("/")[2] === tfS().f); if (keep.length) opts.splice(0, opts.length, ...keep); }
-  if (!opts.some(o => o[0] === TS.sc)) TS.sc = opts[0][0];
-  const pick = `<div class="tsw"><span class="lbl">${L("Для чого","Для чего")}</span>${typeof ddSel === "function" ? ddSel("ts.sc", opts, TS.sc, L("Для чого","Для чего"), "tsScPick", "sc", false) : ""}</div>`; /* D1: свой выпадающий список */
-  const has = ps.some(p => (p.tasks || []).some(t => t.status === "run" || t.status === "plan") || ((((typeof PL !== "undefined" && PL.st[p.id]) || {}).log) || []).some(x => x.status === "scheduled"));
-  const sw = has ? `<span class="seg" role="group" aria-label="${L("Вигляд задач","Вид задач")}"><button type="button" data-act="tsView" data-v="cal" aria-pressed="${TS.view === "cal"}">${L("Календар","Календарь")}</button><button type="button" data-act="tsView" data-v="list" aria-pressed="${TS.view === "list"}">${L("Список","Список")}</button></span>` : "";
-  const list = !has ? "" : TS.view === "cal" ? tsCal(ps) : tsAgenda(ps);
+  if (!opts.length) return ""; if (!opts.some(o => o[0] === TS.sc)) TS.sc = opts[0][0];
+  return `<div class="tsw"><span class="lbl">${L("Для чого","Для чего")}</span>${typeof ddSel === "function" ? ddSel("ts.sc", opts, TS.sc, L("Для чого","Для чего"), "tsScPick", "sc", false) : ""}</div>`; }
+/* C44 (Дмитрий, 16.12.2026): задачи — свой раздел слева; на «Сьогодні» только строка-ссылка (UX «без повторов») и предложения на сегодня. */
+function tsToday(){ const ps = (typeof pfProjs === "function" ? pfProjs() : W.projs).filter(p => p.funnels.length); TS.cnt = {}; if (!ps.length) return "";
+  const tf = t => typeof tfTask !== "function" || tfTask(t), today = prToday(), act = ps.flatMap(p => (p.tasks || []).filter(t => t.status === "run" && tf(t))); TS.cnt.run = act.length; TS.cnt.due = act.filter(t => { const n = t.steps.find(x => !x.done); return n && n.d <= today; }).length;
+  const night = ps.reduce((a, p) => a + ((((typeof PL !== "undefined" && PL.st[p.id]) || {}).log) || []).filter(x => x.status === "scheduled").length, 0);
+  const line = act.length || night ? [act.length ? act.length + " " + L("активних","активных") : "", TS.cnt.due ? TS.cnt.due + " " + L("на сьогодні","на сегодня") : "", night ? night + " " + L("уночі","ночью") : ""].filter(Boolean).join(" · ") : L("задач поки немає","задач пока нет");
+  return `<div class="panel tsk tsk--line"><div class="row sp"><span><span class="tag">${L("Задачі для Хіро","Задачи для Хиро")}</span> <span class="sub">${esc(line)}</span></span><button type="button" class="btn btn--sm" data-act="wsCtab" data-v="tasks">${ico("calendar")} ${L("Відкрити задачі","Открыть задачи")} →</button></div>${tsOffers(ps)}${tsPop()}</div>`; }
+/* Розділ «Задачі»: фільтр за проєктом, поле нової задачі, великий календар місяця (задача — смуга на весь свій строк) або список. */
+function tsSpan(p, t){ const today = prToday(), sh = t.status === "plan" && t.start ? Math.max(0, Math.round((Date.parse(today) - Date.parse(t.start)) / 864e5)) : 0;
+  const ds = (t.steps || []).map(x => sh ? tsDay(x.d, sh) : x.d).filter(Boolean).sort(); if (!ds.length) return {s:today, e:today};
+  return {s:ds[0] < (t.start || ds[0]) ? ds[0] : (t.start || ds[0]), e:ds[ds.length - 1]}; }
+function tsMonth(ps){ const today = prToday(), m0 = TS.mon || today.slice(0, 7), first = m0 + "-01", d1 = new Date(first + "T12:00:00"), start = tsDay(first, -((d1.getDay() + 6) % 7));
+  const last = tsDay(tsDay(first, 40).slice(0, 7) + "-01", -1), weeks = []; for (let w = start; w <= last; w = tsDay(w, 7)) weeks.push(w);
+  const tf = t => typeof tfTask !== "function" || tfTask(t), tasks = [];
+  ps.forEach(p => (p.tasks || []).filter(t => (t.status === "run" || t.status === "plan") && tf(t)).forEach(t => { const sp = tsSpan(p, t); tasks.push({p, t, s:sp.s, e:sp.e}); }));
+  const dots = tsItems(ps).filter(it => it.row), wd = [L("Пн","Пн"), L("Вт","Вт"), L("Ср","Ср"), L("Чт","Чт"), L("Пт","Пт"), L("Сб","Сб"), L("Нд","Вс")];
+  const kOf = t => { const n = t.steps.find(x => !x.done); return t.status === "plan" ? "plan" : n && n.d < today ? "wait" : "live"; };
+  const wk = w => { const we = tsDay(w, 6), lanes = [], bars = tasks.filter(o => o.s <= we && o.e >= w).sort((a, b) => a.s < b.s ? -1 : 1).map(o => { const a = o.s < w ? w : o.s, b = o.e > we ? we : o.e, c0 = Math.round((Date.parse(a) - Date.parse(w)) / 864e5) + 1, c1 = Math.round((Date.parse(b) - Date.parse(w)) / 864e5) + 2;
+      let ln = lanes.findIndex(end => end < c0); if (ln < 0) { ln = lanes.length; lanes.push(0); } lanes[ln] = c1 - 1;
+      return `<button type="button" class="tmb tmb--${kOf(o.t)}${o.s < w ? " tmb--cont" : ""}" style="grid-column:${c0}/${c1};grid-row:${ln + 2}" data-act="tsOpen" data-p="${o.p.id}" data-id="${o.t.id}" title="${esc(o.t.text + " · " + tsDM(o.s) + "–" + tsDM(o.e))}">${esc((ps.length > 1 ? o.p.name + " · " : "") + o.t.text)}</button>`; });
+    const days = [...Array(7)].map((_, i) => { const d = tsDay(w, i), dd = dots.filter(it => it.d === d);
+      return `<div class="tmd${d === today ? " tmd--now" : ""}${d.slice(0, 7) !== m0 ? " tmd--out" : ""}" style="grid-column:${i + 1};grid-row:1/${Math.max(2, lanes.length + 2) + 1}"><span class="tmd__n">${+d.slice(8, 10)}</span>${dd.map(it => `<button type="button" class="tmdot tmdot--${it.k}" ${tsItBtn(it)} title="${esc(it.title + " · " + it.sub)}">${esc(it.title.length > 22 ? it.title.slice(0, 21) + "…" : it.title)}</button>`).join("")}</div>`; }).join("");
+    return `<div class="tmw" style="grid-template-rows:auto repeat(${Math.max(1, lanes.length)},auto) 1fr">${days}${bars.join("")}</div>`; };
+  const mn = new Date(first + "T12:00:00").toLocaleDateString(lang === "uk" ? "uk-UA" : "ru-RU", {month:"long", year:"numeric"});
+  return `<div class="tmon"><div class="row sp tmon__nav"><button type="button" class="btn btn--sm" data-act="tsMon" data-v="-1" aria-label="${L("Попередній місяць","Предыдущий месяц")}">‹</button><b class="tmon__t">${esc(mn.charAt(0).toUpperCase() + mn.slice(1))}</b><span class="row"><button type="button" class="btn btn--sm" data-act="tsMon" data-v="0">${L("Сьогодні","Сегодня")}</button><button type="button" class="btn btn--sm" data-act="tsMon" data-v="1" aria-label="${L("Наступний місяць","Следующий месяц")}">›</button></span></div>
+    <div class="tmon__h">${wd.map(x => `<span>${x}</span>`).join("")}</div>${weeks.map(wk).join("")}
+    <p class="sub tmon__leg"><i class="tmb tmb--live"></i>${L("іде","идет")} <i class="tmb tmb--wait"></i>${L("чекає рішення","ждет решения")} <i class="tmb tmb--plan"></i>${L("заплановано","запланировано")} <i class="tmdot tmdot--plan"></i>${L("Хіро зробить уночі","Хиро сделает ночью")}</p></div>`; }
+function vTasks(){ const all = W.projs.filter(p => p.funnels.length); if (!all.length) return empty(L("Задач поки немає","Задач пока нет"), L("Задачі ставляться на воронку — спершу створи проєкт і воронку.","Задачи ставятся на воронку — сначала создай проект и воронку."), canAdmin() ? `<button class="btn btn--solid" data-act="wsCtab" data-v="projects">${L("До проєктів","К проектам")}</button>` : "");
+  if (TS.pf && !all.some(p => p.id === TS.pf)) TS.pf = ""; const ps = TS.pf ? all.filter(p => p.id === TS.pf) : all, tf = t => typeof tfTask !== "function" || tfTask(t);
+  const chip = (v, t) => `<button type="button" class="opt" data-act="tsPf" data-v="${v}" aria-pressed="${(TS.pf || "") === v}">${esc(t)}</button>`;
+  const ctl = `<div class="ctl tsk__ctl"><div class="opts opts--sm">${all.length > 1 ? chip("", L("Усі проєкти","Все проекты")) + all.map(p => chip(p.id, p.name)).join("") : ""}</div><span class="seg" role="group" aria-label="${L("Вигляд задач","Вид задач")}"><button type="button" data-act="tsView" data-v="cal" aria-pressed="${TS.view !== "list"}">${L("Календар","Календарь")}</button><button type="button" data-act="tsView" data-v="list" aria-pressed="${TS.view === "list"}">${L("Список","Список")}</button></span></div>`;
   const done = ps.reduce((a, p) => a + (p.tasks || []).filter(t => (t.status === "done" || t.status === "stop") && tf(t)).length, 0);
-  return `<div class="panel tsk"><div class="row sp"><span class="tag">${L("Задачі для Хіро","Задачи для Хиро")}</span>${sw}${done ? `<small class="sub">${L("завершено: ","завершено: ")}${done}</small>` : ""}</div>${tsOffers(ps)}${tsBox("today", pick)}${list}${tsPop()}</div>`; }
+  return `${ctl}<div class="panel tsk"><div class="row sp"><span class="tag">${L("Нова задача для Хіро","Новая задача для Хиро")}</span>${done ? `<small class="sub">${L("завершено: ","завершено: ")}${done}</small>` : ""}</div>${tsBox("tasks", tsPick(ps))}</div>
+    <div class="panel tsk">${TS.view === "list" ? tsAgenda(ps) : tsMonth(ps)}</div>${tsPop()}`; }
 function tsNode(k){ const s = tsScope(k); if (!s || !s.f) return ""; const p = W.projs.find(x => x.id === s.pid), mine = (p.tasks || []).filter(t => tsKey(t.scope) === tsKey(s) && t.status !== "done" && t.status !== "stop");
   return `<div class="panel tsk"><span class="tag">${L("Задача для Хіро","Задача для Хиро")} · ${esc(s.label)}</span>${tsBox(k)}${mine.map(t => tsCard(p, t)).join("")}</div>`; }
 const tsK = k => k === "today" ? TS.sc : k;
@@ -506,6 +533,8 @@ Object.assign(ACT, {
     TS.off[p.id].idle = TS.off[p.id].idle.filter(x => x.id !== c.id); save(); toast(L("Задачу поставлено","Задача поставлена")); },
   ofNo(d){ const o = ofSeen(); o[d.id] = Date.now() + 7 * 864e5; try { localStorage.setItem(OF_KEY, JSON.stringify(o)); } catch (e) { /* */ } },
   tsMode(d){ const [p, t] = tsT(d); if (!t) return false; const x = t.steps.find(y => y.dup); if (!x) return false; x.mode = d.v; x.t = d.v === "adset" ? x.tA : x.tC; save(); },
+  tsPf(d){ TS.pf = d.v || ""; },
+  tsMon(d){ const v = +d.v, base = (TS.mon || prToday().slice(0, 7)) + "-15"; TS.mon = v === 0 ? "" : tsDay(base, v * 30).slice(0, 7); },
   tsView(d){ TS.view = d.v; try { localStorage.setItem("heyrow_ts_view", d.v); } catch (e) { /* */ } },
   tsOpen(d){ TS.open = {p:d.p, id:d.id}; TS.arm = ""; },
   tsClose(){ tsDropFresh(); TS.open = null; },

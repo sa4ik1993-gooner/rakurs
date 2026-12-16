@@ -161,6 +161,7 @@ function vCompany(){ if (!todayBoot && W.co) { todayBoot = true; if (W.ctab === 
   const t = W.ctab;
   const body = {
     today: () => vToday(),
+    tasks: () => typeof vTasks === "function" ? vTasks() : "",
     ads: () => vAds(),
     site: () => typeof vSite === "function" ? vSite() : "",
     map: () => vMap(),
@@ -214,9 +215,9 @@ function vCompany(){ if (!todayBoot && W.co) { todayBoot = true; if (W.ctab === 
             <dt>${L("Режим","Режим")}</dt><dd>${seg("tier", [["lite","Lite"],["pro","Pro"]], S.tier)}</dd>
             ${nh ? `<dt>${L("Сховані картки на карті","Скрытые карточки на карте")}</dt><dd><button class="btn btn--sm" data-act="mapShowAll">${L("Показати всі","Показать все")} · ${nh}</button></dd>` : ""}</dl></div></div>`; },
   }[t]();
-  const big = ["today","map","ads"].includes(t), ttl = {today:L("Сьогодні","Сегодня"), map:L("Карта","Карта"), ads:L("Реклама","Реклама")}[t];
+  const big = ["today","tasks","map","ads"].includes(t), ttl = {today:L("Сьогодні","Сегодня"), tasks:L("Задачі","Задачи"), map:L("Карта","Карта"), ads:L("Реклама","Реклама")}[t];
   const stl = t === "today" ? todayLine() : "";
-  if (big) return `<div class="head head--pg"><div><span class="tag">${esc(W.co.name)}${pfOne() ? " · " + esc(pfOne().name) : ""}</span><h1>${ttl}</h1>${stl}</div>${t !== "today" && typeof prHeadR === "function" ? prHeadR() : ""}</div>
+  if (big) return `<div class="head head--pg"><div><span class="tag">${esc(W.co.name)}${pfOne() ? " · " + esc(pfOne().name) : ""}</span><h1>${ttl}</h1>${stl}</div>${t !== "today" && t !== "tasks" && typeof prHeadR === "function" ? prHeadR() : ""}</div>
   ${body}`;
   return `<div class="head"><div><span class="tag">${t==="me"?L("Профіль","Профиль"):t==="set"?L("Налаштування компанії","Настройки компании"):W.co.kind==="agency"?L("Агентство","Агентство"):L("Компанія","Компания")}</span><h1>${esc(t==="me" ? ME.name || W.user.name || W.user.id : W.co.name)}</h1></div>
     </div>
@@ -469,7 +470,7 @@ function ownAudStep(o){ return `<p class="sub">${L("Хто купує. Можн�
 
 /* ---------- оболочка ---------- */
 /* нижняя навигация на телефоне: разделы компании под большим пальцем; разделы проекта остаются полосой сверху */
-const TBI = {site:"search", ads:"campaigns", today:"today", map:"map", projects:"projects", kb:"book", team:"audiences", set:"settings", me:"user", about:"edit", aud:"audiences", goals:"budget", funnels:"funnel", conn:"connections", go:"reports", launch:"launch", dec:"budget"};
+const TBI = {tasks:"calendar", site:"search", ads:"campaigns", today:"today", map:"map", projects:"projects", kb:"book", team:"audiences", set:"settings", me:"user", about:"edit", aud:"audiences", goals:"budget", funnels:"funnel", conn:"connections", go:"reports", launch:"launch", dec:"budget"};
 function tabBar(){
   let tb = $("tabbar"); if (!tb) { tb = document.createElement("nav"); tb.id = "tabbar"; tb.className = "tabbar"; document.body.appendChild(tb); }
   const on = own() && !!W.user && !!W.co && !(CLOUD && (!CL.ready || CL.entering)); tb.hidden = !on; document.body.classList.toggle("has-tabbar", on); if (!on) { tb.innerHTML = ""; return; }
@@ -496,7 +497,7 @@ function ownShell(){
   const p = P(), f = F(), nb = (act, v, t, on) => `<a role="button" tabindex="0" data-act="${act}" data-v="${v}" ${on?'aria-current="page"':""} title="${String(t).replace(/<[^>]+>.*$/, "").trim()}"><i class="nbi">${TBI[v] ? ico(TBI[v]) : ""}</i><span>${t}</span></a>`;
   $("rail").innerHTML = `<a class="logo" href="index.html">${brandLogo("rail")}</a>
     ${W.user&&W.co?(CLOUD&&CL.cos&&CL.cos.length>1?coSwitch():`<button type="button" class="ws" data-act="wsBackP"><small>${L("Компанія","Компания")}</small><b>${esc(W.co.name)}</b></button>`)+`
-    <nav class="navg navg--co"><span>${L("Компанія","Компания")}</span>${nb("wsCtab","today",L("Сьогодні","Сегодня"),!p&&W.ctab==="today")}${nb("wsCtab","map",L("Карта","Карта"),!p&&W.ctab==="map")}${nb("wsCtab","ads",L("Реклама","Реклама"),!p&&W.ctab==="ads")}${nb("wsCtab","site",L("Перевірка сайту","Проверка сайта"),!p&&W.ctab==="site")}${nb("wsCtab","projects",L("Проєкти","Проекты")+(W.projs.length?` <b class="cnt">${W.projs.length}</b>`:""),!p&&W.ctab==="projects")}${(() => { const inMore = !p && ["kb","team","set"].includes(W.ctab), open = inMore || railMore(); return `<button type="button" class="navmore" data-act="railMore" aria-expanded="${open}">${open ? L("Менше","Меньше") : L("Ще: база знань, команда, налаштування","Еще: база знаний, команда, настройки")} <span class="chev${open ? " chev--up" : ""}">${ico("chevron")}</span></button>${open ? nb("wsCtab","kb",L("База знань","База знаний")+(W.co.kb.length?` <b class="cnt">${W.co.kb.length}</b>`:""),!p&&W.ctab==="kb")+nb("wsCtab","team",L("Команда","Команда"),!p&&W.ctab==="team")+nb("wsCtab","set",L("Налаштування компанії","Настройки компании"),!p&&W.ctab==="set") : ""}`; })()}</nav>`:""}
+    <nav class="navg navg--co"><span>${L("Компанія","Компания")}</span>${nb("wsCtab","today",L("Сьогодні","Сегодня"),!p&&W.ctab==="today")}${nb("wsCtab","tasks",L("Задачі","Задачи")+(() => { const n = W.projs.reduce((a, q) => a + (q.tasks || []).filter(t => t.status === "run").length, 0); return n ? ` <b class="cnt">${n}</b>` : ""; })(),!p&&W.ctab==="tasks")}${nb("wsCtab","map",L("Карта","Карта"),!p&&W.ctab==="map")}${nb("wsCtab","ads",L("Реклама","Реклама"),!p&&W.ctab==="ads")}${nb("wsCtab","site",L("Перевірка сайту","Проверка сайта"),!p&&W.ctab==="site")}${nb("wsCtab","projects",L("Проєкти","Проекты")+(W.projs.length?` <b class="cnt">${W.projs.length}</b>`:""),!p&&W.ctab==="projects")}${(() => { const inMore = !p && ["kb","team","set"].includes(W.ctab), open = inMore || railMore(); return `<button type="button" class="navmore" data-act="railMore" aria-expanded="${open}">${open ? L("Менше","Меньше") : L("Ще: база знань, команда, налаштування","Еще: база знаний, команда, настройки")} <span class="chev${open ? " chev--up" : ""}">${ico("chevron")}</span></button>${open ? nb("wsCtab","kb",L("База знань","База знаний")+(W.co.kb.length?` <b class="cnt">${W.co.kb.length}</b>`:""),!p&&W.ctab==="kb")+nb("wsCtab","team",L("Команда","Команда"),!p&&W.ctab==="team")+nb("wsCtab","set",L("Налаштування компанії","Настройки компании"),!p&&W.ctab==="set") : ""}`; })()}</nav>`:""}
     ${W.user&&p?`<nav class="navg"><span>${esc(p.name)}</span>${pChain(p).map(c=>nb("wsTab",c[0],c[1]+(c[2]?"":" <em>·</em>"),!f&&W.tab===c[0])).join("")}</nav>`:""}
     ${W.user&&f?`<nav class="navg"><span>${esc(f.name)}</span>${FTABS().map(c=>nb("wsFtab",c[0],c[1],ftNorm(W.ftab)===c[0])).join("")}</nav>`:""}
     <div class="rail__foot">${W.user&&W.co?`<button type="button" class="me me--btn" data-act="wsCtab" data-v="me"${!p&&W.ctab==="me"?' aria-current="page"':""} title="${L("Профіль","Профиль")}"><b>${esc(ME.name || W.user.name || W.user.id)}</b><small>${esc(ME.title || (ME.name ? W.user.name || W.user.id : L("профіль","профиль")))}</small></button>`:""}

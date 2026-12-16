@@ -2061,3 +2061,20 @@ body:has(.mpop) .modal{z-index:62}
 .dsh__st td:nth-child(2),.dsh__path td:nth-child(4){background:var(--surface)}
 .dsc .tag{display:block;margin-bottom:var(--s-3)}
 .dsc__k{margin-bottom:var(--s-4)}
+/* C44 раздел «Задачі»: календарь месяца, задача — полоса на свой срок */
+.tsk--line .row{gap:var(--s-2);flex-wrap:wrap}
+.tsk__ctl{display:flex;justify-content:space-between;align-items:center;gap:var(--s-2);flex-wrap:wrap;margin-bottom:var(--s-3)}
+.tmon__nav{margin-bottom:var(--s-2);gap:var(--s-2)}.tmon__t{font:700 var(--t-head)/1.2 var(--font-ui)}
+.tmon__h{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;font:600 var(--t-small)/1.2 var(--font-ui);color:var(--muted);text-transform:uppercase;letter-spacing:.06em;padding:0 2px var(--s-1)}
+.tmw{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));column-gap:4px;row-gap:3px;min-height:104px;margin-bottom:4px}
+.tmd{border:1px solid var(--line);border-radius:var(--r-panel);padding:4px 6px;display:flex;flex-direction:column;justify-content:flex-end;gap:3px;min-width:0;min-height:104px}
+.tmd__n{font:700 var(--t-small)/1.2 var(--font-ui);position:absolute;margin-top:0}
+.tmd{position:relative;padding-top:22px}.tmd__n{top:4px;left:6px}
+.tmd--now{border-color:var(--signal)}.tmd--now .tmd__n{color:var(--signal)}.tmd--out{opacity:.45}
+.tmb{position:relative;z-index:1;align-self:start;margin-top:22px;border:0;border-radius:6px;padding:3px 8px;font:600 var(--t-small)/1.3 var(--font-ui);text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;min-width:0;color:var(--ink);background:var(--line)}
+.tmb--live{background:var(--ink);color:var(--surface)}.tmb--wait{background:var(--signal-soft);box-shadow:inset 3px 0 0 var(--signal)}.tmb--plan{background:var(--surface);box-shadow:inset 0 0 0 1px var(--signal)}
+.tmb--cont{border-top-left-radius:0;border-bottom-left-radius:0}
+.tmdot{border:0;border-radius:6px;padding:2px 6px;font:500 11px/1.3 var(--font-ui);text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;background:var(--signal-soft);color:var(--ink)}
+.tmdot--ready{background:var(--plus-soft)}
+.tmon__leg{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin-top:var(--s-2)}.tmon__leg i{display:inline-block;width:18px;height:10px;margin:0 4px 0 0;padding:0;vertical-align:middle;cursor:default}
+@media (max-width:760px){.tmd{min-height:72px}.tmw{min-height:72px}.tmb{font-size:11px;padding:2px 4px}.tmdot{display:none}}
