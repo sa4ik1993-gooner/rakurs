@@ -2110,3 +2110,6 @@ body:has(.mpop) .modal{z-index:62}
 .hp__fold:hover{background:rgba(255,255,255,.16)}.hp__fold svg{transition:transform .15s}
 .tdp.is-open .hp__fold svg{transform:rotate(180deg)}
 .tdp__b{padding:0;gap:var(--s-3)}
+.hp__tag{display:flex;align-items:center;gap:var(--s-2);flex-wrap:wrap;align-self:flex-start}
+.hp__p{margin:0}
+.hp__fold{position:static;width:30px;height:30px}
