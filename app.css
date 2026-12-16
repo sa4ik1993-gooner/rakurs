@@ -2118,3 +2118,5 @@ body:has(.mpop) .modal{z-index:62}
 .hp .hp__p{margin:var(--s-2) 0 0;padding:0;border:0;border-radius:0;font:800 clamp(30px,3.6vw,46px)/1.05 var(--font-display);letter-spacing:-.02em;color:var(--on-dark);text-wrap:balance}
 .hp h2.hp__s{font-size:clamp(18px,1.7vw,24px);line-height:1.25;color:var(--on-dark);opacity:.92;margin-top:var(--s-1)}
 @media (max-width:760px){.hp .hp__p{font-size:28px}.hp h2.hp__s{font-size:17px}}
+.hp__tag{justify-content:flex-start;gap:var(--s-3)}
+.hp__fold{width:auto;height:30px;padding:0 12px;border-radius:999px;display:inline-flex;align-items:center;gap:6px;font:600 var(--t-small)/1 var(--font-ui)}
